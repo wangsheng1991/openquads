@@ -62,11 +62,13 @@ samples/quad-grid.obj
 ```
 
 `quadsmith compare` reads a manifest that pairs our exported mesh with a
-baseline mesh for each asset and writes a per-asset table plus the aggregate:
+baseline mesh for each asset and writes a per-asset table plus the aggregate.
+The row below is the **layout of a report, not a measurement** — real rows need
+baseline exports on the same corpus:
 
 | asset | faces | quads | topology | geometry | editability | texture | composite | Δ composite |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| camera-01 | 1998 | 1998 / 1998 | 100.0 / 96.2 | 99.1 / 88.4 | 74.3 / 61.0 | 81.2 / 79.9 | 89.4 / 82.6 | +6.8 |
+| *(illustrative)* camera-01 | 1998 | 1998 / 1998 | 100.0 / 96.2 | 99.1 / 88.4 | 74.3 / 61.0 | 81.2 / 79.9 | 89.4 / 82.6 | +6.8 |
 
 The harness never calls a vendor API itself — you export the baseline once, under
 whatever licence you have, and the comparison is reproducible from files. Why
