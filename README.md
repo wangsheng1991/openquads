@@ -21,6 +21,7 @@ from image to editable asset, with the numbers attached.
 | | commercial image-to-3D (e.g. Tripo P2.0) | OpenQuads today |
 | --- | --- | --- |
 | native quad output | yes, up to 25,000 quads | **not yet** — decoder gate G2 passed from *given* anchors, generator not wired |
+| face decoder | 25,000-quad output, vendored | 1.000 face recall from given anchors; learned head still loses to geometry |
 | face-budget conditioning | yes | planned (G3) |
 | editable master file | vendor-dependent export | OBJ master + GLB preview, by design |
 | published repair-time benchmark | no | **yes** — this repository |
@@ -138,10 +139,12 @@ Being explicit, because a benchmark project that hides its gaps is worthless:
 - **No generation pipeline in this repository.** The image → geometry → quad
   layout → texture chain is specified in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
   and runs on upstream projects that need a CUDA GPU; nothing here fakes it.
-- **No trained model.** The decoder's geometric arms are measured
-  ([docs/G2-DECODER.md](docs/G2-DECODER.md)); the learned arm is written but has
-  never executed, because this machine has no torch wheel for Python 3.13 on
-  macOS x86_64. No learned result is claimed anywhere in this repository.
+- **No trained model that beats geometry.** The learned arm now runs (torch
+  2.2.2, CPU): 0.822 face recall against the geometric solver's 1.000, and 0.000
+  on the folded thin shell, because five per-pair features cannot express a
+  constraint about a four-point set. The measurement and the diagnosis are in
+  [docs/G2-DECODER.md](docs/G2-DECODER.md); a set-level face head is the next
+  experiment.
 - **No published comparison numbers.** The table above is the *shape* of a
   report; real rows require baseline exports on the same corpus.
 

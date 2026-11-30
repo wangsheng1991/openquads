@@ -40,6 +40,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--spurious", type=int, default=0, help="extra decoy points per asset")
     parser.add_argument("--out", type=Path, default=None, help="write the markdown report here")
     parser.add_argument("--model-out", type=Path, default=None, help="save the trained weights here")
+    parser.add_argument(
+        "--surface-shortlist",
+        action="store_true",
+        help="train and evaluate the learned arm on the normal-filtered shortlist",
+    )
     parser.add_argument("--baseline-only", action="store_true", help="skip training; geometric arms only")
     parser.add_argument("--dry-run", action="store_true", help="build data, print shapes, evaluate baselines, exit")
     parser.add_argument("--ablate", action="store_true", help="print the scoring-term ablation tables")
@@ -118,7 +123,12 @@ def main(argv: list[str] | None = None) -> int:
     test_assets = synth.corpus(seed=args.test_seed, per_category=args.per_category)
 
     examples = dataset.build(
-        train_assets, width=args.width, sigma=args.sigma, spurious=args.spurious, seed=args.train_seed
+        train_assets,
+        width=args.width,
+        sigma=args.sigma,
+        spurious=args.spurious,
+        seed=args.train_seed,
+        surface=args.surface_shortlist,
     )
     print(
         f"corpus: {len(train_assets)} train / {len(test_assets)} held-out assets, "
@@ -153,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         learned = harness.evaluate(
             test_assets,
-            torch_linker.linker(model),
+            torch_linker.linker(model, width=args.width, surface=args.surface_shortlist),
             sigma=args.sigma,
             spurious=args.spurious,
         )

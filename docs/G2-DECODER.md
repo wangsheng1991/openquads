@@ -42,8 +42,9 @@ They are a stress rig, not a quality benchmark. Real assets arrive in G3; see
    face the way the centroid faces), then an exhaustive four-subset search scored
    by `centroid == mean(corners)`, out-of-plane offset, distance spread, normal
    agreement, and a mild preference for nearer corners. Pure geometry, no training.
-3. **`torch_linker`** — a 5→64→64→1 MLP over the five scale-normalised pair
-   features, trained with pointwise BCE on shortlisted candidates.
+3. **`torch_linker`** — a 5→64→64→1 MLP (4,609 parameters) over the five
+   scale-normalised pair features, trained with pointwise BCE on shortlisted
+   candidates. Trained and evaluated below on CPU.
 
 ## Measured (held-out, 48 assets, exact face-set match)
 
@@ -144,16 +145,63 @@ Three conclusions:
    centre. It is the dense-grid variant of the same ambiguity that forced the
    distance preference in the scale section.
 
-## What is not verified
+## The learned arm, run
 
-- **The learned arm has never run.** This machine has no torch wheel for
-  Python 3.13 on macOS x86_64, so `src/openquads/topology/torch_linker.py` and
-  `scripts/train_linker.py` without `--baseline-only` are written but unexecuted.
-  Nothing in this document claims a learned result. The CI runs the baseline path
-  only, with a grep that pins the 1.000 figure.
+Run on CPU: torch 2.2.2 (the last release with a macOS x86_64 wheel) on Python
+3.9.6 — not the repository's 3.10+ because no newer Intel-mac wheel exists. 40
+epochs, 4,512 candidate rows, loss 0.6813 → 0.0997, seconds per training run.
+
+| configuration | face recall | assets whole | `close-parts` | `thin-shell` |
+| --- | --- | --- | --- | --- |
+| distance shortlist, width 12 | 0.802 | 0.67 | 0.833 | **0.000** |
+| distance shortlist, width 8 | 0.782 | 0.67 | 0.750 | **0.000** |
+| normal-filtered shortlist, width 8 | **0.822** | 0.67 | **0.917** | **0.000** |
+| centroid solver (reference) | **1.000** | **1.00** | **1.000** | **1.000** |
+
+The learned arm matches the solver on `flat`, `closed-box`, `curved-tube` and
+`thin-rod`, improves `close-parts` when handed the normal-filtered shortlist
+(0.750 → 0.917), and is **zero on the fold in every configuration**. It does not
+beat the geometric solver anywhere, and it is 0.2 below it overall.
+
+### Why it cannot do the fold — measured, not guessed
+
+This is the result that matters, and it is not a training-tuning failure:
+
+1. **The true corners are inside the shortlist.** For all eight fold centroids,
+   the truth is present in the width-12 distance shortlist. The model is not
+   missing candidates; it is scoring them wrong.
+2. **The pair features are algebraically blind there.** Averaged over the fold:
+
+   | feature | true corners | non-corners |
+   | --- | --- | --- |
+   | `normal_cos` | +1.000 | +1.000 |
+   | `signed` | +0.000 | +0.000 |
+   | `radial` | +0.724 | +1.138 |
+   | `distance_ratio` | +0.724 | +1.138 |
+
+   Two parallel sheets have identical normals, both lie in the centroid's tangent
+   plane, and `radial = sqrt(distance² − signed²)` collapses onto `distance` when
+   `signed ≈ 0` — so of five features, three carry the same number. A pointwise
+   scorer over this vector can only learn "nearer is better", which is the
+   `nearest` baseline, and that is exactly what it becomes: 0.000 on the fold.
+   `tests/test_topology_linkers.py::test_pair_features_cannot_see_the_fold` pins
+   this so a later feature change cannot break it silently.
+
+**The discriminator is a property of the four-point set** — its mean against the
+centroid, its spread — and a product of independent per-pair scores cannot
+represent it. That is the design consequence for G3: the face head must be
+set-level (permutation-invariant over the chosen four, or propose → check the
+centroid → re-propose), not a pair classifier. This is also the strongest
+evidence yet that requirement 2c is about *structure*, not about a learned model.
+
+## What is not verified
 - **Normals are exact.** Every number above assumes clean per-point normals.
   Real generators give noisy ones, and the normal filter is load-bearing on
   `close-parts`; expect 2b to get worse before G3.
+- **The learned arm ran on CPU with an old torch.** 2.2.2 on Python 3.9 is the
+  only wheel that exists for Intel macOS; the numbered results are real, but the
+  modern toolchain (and any GPU path) is untested here. CI still runs the
+  baseline arms only, with a grep that pins the 1.000 figure.
 - **Faces are assumed to be quads.** Triangles, n-gons and poles are not in the
   rig, and a 5-valence vertex is only represented as corners of four quads.
 - **No real scan or artist asset has been through this pipeline.** The rig is
@@ -169,8 +217,10 @@ python scripts/train_linker.py --baseline-only --ablate --scale  # every table a
 python scripts/train_linker.py --baseline-only                  # the main table
 python scripts/train_linker.py --baseline-only --sigma 0.02
 python scripts/train_linker.py --baseline-only --spurious 4
-python scripts/train_linker.py --epochs 40 --model-out linker.pt  # needs torch
-python -m pytest                                                # 70 tests, no GPU, ~1 s
+python scripts/train_linker.py --epochs 40                       # the learned arm, needs torch
+python scripts/train_linker.py --epochs 40 --width 8 --surface-shortlist
+python scripts/train_linker.py --epochs 40 --model-out linker.pt
+python -m pytest                                                # 71 tests, no GPU, ~1 s
 ```
 
 `--scale` rebuilds the two 2,000-face rows through the same harness, so the table

@@ -2,8 +2,10 @@
 
 This module imports torch lazily, so the package still installs and the whole
 non-learned pipeline still tests on a machine without a GPU or a torch wheel.
-Nothing here is exercised by the test suite — see docs/G2-DECODER.md for what is
-measured and what is deliberately left unverified.
+It is not covered by the test suite; its numbered results — and the reason it
+loses to the geometric solver — are in docs/G2-DECODER.md. Those numbers came
+from torch 2.2.2 on Python 3.9.6, CPU, because that is the newest wheel that
+exists for Intel macOS.
 
 The model is intentionally small: about 4.6k parameters. G2 asks whether the
 anchor representation carries enough information, and a tiny model answers that
@@ -160,14 +162,21 @@ def load(path: str, feature_count: int = len(FEATURE_NAMES), hidden: int = HIDDE
     return model
 
 
-def linker(model, *, width: int = 12, k: int = 4, device: str = "cpu"):
-    """A harness-compatible linker that scores shortlists with the model."""
+def linker(
+    model, *, width: int = 12, k: int = 4, device: str = "cpu", surface: bool = False
+):
+    """A harness-compatible linker that scores shortlists with the model.
+
+    `surface=True` scores the normal-filtered shortlist instead of the distance
+    one. The model trains on whatever shortlist it is evaluated on, so both
+    variants are separate experiments, not one model and two evaluations.
+    """
     from . import linkers
 
     scorer = TorchScorer(model, device=device)
 
     def learned(anchors: Anchors) -> list[list[int]]:
-        return linkers.link_with_scorer(anchors, scorer, k=k, width=width)
+        return linkers.link_with_scorer(anchors, scorer, k=k, width=width, surface=surface)
 
-    learned.__name__ = "torch_linker"
+    learned.__name__ = "torch_linker" + ("_surface" if surface else "")
     return learned

@@ -45,12 +45,21 @@ def nearest(anchors: Anchors, k: int = 4) -> list[list[int]]:
 
 
 def shortlisted(
-    anchors: Anchors, width: int = 12
+    anchors: Anchors, width: int = 12, surface: bool = False
 ) -> list[tuple[list[tuple[int, float]], list[list[float]]]]:
-    """Per centroid: the shortlist and the feature row for every candidate."""
+    """Per centroid: the shortlist and the feature row for every candidate.
+
+    `surface=True` swaps the distance shortlist for the normal-filtered one. That
+    single argument is the difference between a learned scorer that cannot see the
+    far corners of a big face and one that can.
+    """
     out = []
     for ci in range(len(anchors.centroids)):
-        neighbours = shortlist(anchors, ci, width)
+        neighbours = (
+            surface_shortlist(anchors, ci, width)
+            if surface
+            else shortlist(anchors, ci, width)
+        )
         rows = [
             pair_features(anchors, ci, index, neighbours) for index, _ in neighbours
         ]
@@ -62,11 +71,11 @@ Scorer = Callable[[Sequence[Sequence[float]]], Sequence[float]]
 
 
 def link_with_scorer(
-    anchors: Anchors, scorer: Scorer, k: int = 4, width: int = 12
+    anchors: Anchors, scorer: Scorer, k: int = 4, width: int = 12, surface: bool = False
 ) -> list[list[int]]:
     """Score each shortlisted candidate and keep the best `k` per centroid."""
     candidates: list[list[int]] = []
-    for neighbours, rows in shortlisted(anchors, width):
+    for neighbours, rows in shortlisted(anchors, width, surface=surface):
         if not neighbours:
             candidates.append([])
             continue

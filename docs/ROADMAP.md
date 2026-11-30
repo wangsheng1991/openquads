@@ -41,7 +41,9 @@ Given *correct* anchors (vertices + face centroids), recover the faces.
 
 Numbers, ablations and the list of what is unverified: [G2-DECODER.md](G2-DECODER.md).
 The gate was passed by the geometric arms (surface-aware shortlist + centroid
-subset solver); the learned arm is written and has not yet executed.
+subset solver). The learned arm has now run on CPU: 0.822 face recall against the
+solver's 1.000, and 0.000 on the fold because the per-pair features are blind
+there — so the face head for G3 must be set-level, not a pair classifier.
 
 **Exit test:** at 2,000 faces, on unseen assets, "QuadriFlow anchors + learned
 linker" beats QuadriFlow's own layout on the three edit probes by a margin an
