@@ -36,8 +36,8 @@ Given *correct* anchors (vertices + face centroids), recover the faces.
 | step | what it proves | fails if | status |
 | --- | --- | --- | --- |
 | 2a. clean anchors | the representation is learnable at all | < 98% faces recovered on unseen assets | **passed** — 1.000 recall, 48/48 assets exact |
-| 2b. perturbed anchors, hard negatives | it survives the errors a generator will make | thin-shell accuracy collapses below 90% while the mean stays high | **passed at σ ≤ 0.005** (1.000); 0.875 at σ = 0.02; noise + decoys together 0.663, still open |
-| 2c. anchor ablation | whether centroids earn their keep | centroid coordinates make no difference — then the extra prediction stage is unjustified | **passed** — without the centroid-mean term the flat grid falls 1.00 → 0.56 |
+| 2b. perturbed anchors, hard negatives | it survives the errors a generator will make | thin-shell accuracy collapses below 90% while the mean stays high | **passed at σ ≤ 0.005** (1.000); 0.875 at σ = 0.02; noise + decoys together 0.691, still open |
+| 2c. anchor ablation | whether centroids earn their keep | centroid coordinates make no difference — then the extra prediction stage is unjustified | **passed** — the centroid's mean or plane alone recovers 1.000 of the rig, while distance or normal agreement alone reproduces the baseline's 0.00 on the fold |
 
 Numbers, ablations and the list of what is unverified: [G2-DECODER.md](G2-DECODER.md).
 The gate was passed by the geometric arms (surface-aware shortlist + centroid

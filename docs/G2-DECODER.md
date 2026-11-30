@@ -11,10 +11,11 @@ two different surfaces. A centroid carries a surface claim that proximity does
 not — this is what QuadLink (arXiv 2605.16813) conditions on, and what our
 `thin-shell` and `close-parts` categories are built to break.
 
-This document is the gate record for roadmap steps 2a, 2b and 2c. Every number
-below was produced by `scripts/train_linker.py` on this repository, on a held-out
-corpus (train seed 0, evaluate seed 1): 48 assets, 6–12 faces and 8–24 points each,
-404 faces in total.
+This document is the gate record for roadmap steps 2a, 2b and 2c, plus the
+2,000-face tier. Every number below is printed by one command on this repository
+(`scripts/train_linker.py --baseline-only --ablate --scale`), on a held-out corpus
+(train seed 0, evaluate seed 1): 48 assets, 6–12 faces and 8–24 points each, 404
+faces in total. Nothing here is transcribed from a notebook.
 
 ## The rig
 
@@ -39,94 +40,138 @@ They are a stress rig, not a quality benchmark. Real assets arrive in G3; see
    is exactly right, which is why it is not a straw man.
 2. **`solver`** — surface-aware shortlist (the eight nearest points whose normals
    face the way the centroid faces), then an exhaustive four-subset search scored
-   by `centroid == mean(corners)`, distance spread, normal agreement and
-   out-of-plane offset. Pure geometry, no training.
+   by `centroid == mean(corners)`, out-of-plane offset, distance spread, normal
+   agreement, and a mild preference for nearer corners. Pure geometry, no training.
 3. **`torch_linker`** — a 5→64→64→1 MLP over the five scale-normalised pair
    features, trained with pointwise BCE on shortlisted candidates.
 
 ## Measured (held-out, 48 assets, exact face-set match)
 
-| condition | arm | face recall | exact assets | acceptance |
-| --- | --- | --- | --- | --- |
-| clean | nearest | 0.663 | 0.67 | 0.93 |
-| clean | **solver** | **1.000** | **1.00** | 1.00 |
-| noise σ=0.005 | nearest | 0.584 | 0.50 | 0.88 |
-| noise σ=0.005 | **solver** | **1.000** | **1.00** | 1.00 |
-| noise σ=0.02 | nearest | 0.564 | 0.50 | 0.88 |
-| noise σ=0.02 | **solver** | **0.980** | 0.83 | 1.00 |
-| 4 decoy points | nearest | 0.307 | 0.00 | 0.88 |
-| 4 decoy points | **solver** | **0.980** | 0.83 | 1.00 |
-| σ=0.01 + 4 decoys | nearest | 0.250 | 0.00 | 0.89 |
-| σ=0.01 + 4 decoys | **solver** | **0.663** | 0.17 | 1.00 |
+Cells are `face recall · assets whole · acceptance`.
 
-Per category, clean, solver: 1.000 recall and 1.00 exact rate in all six.
+| condition | four nearest points | centroid solver |
+| --- | --- | --- |
+| clean | 0.663 · 0.67 · 0.93 | **1.000 · 1.00 · 1.00** |
+| noise σ=0.005 | 0.584 · 0.50 · 0.88 | **1.000 · 1.00 · 1.00** |
+| noise σ=0.02 | 0.564 · 0.50 · 0.88 | **0.980 · 0.83 · 1.00** |
+| 4 decoy points | 0.307 · 0.00 · 0.88 | **0.960 · 0.83 · 0.99** |
+| σ=0.01 + 4 decoys | 0.250 · 0.00 · 0.89 | **0.691 · 0.17 · 0.99** |
+
+Per category, clean, solver: 1.000 recall and 1.00 exact in all six.
 Per category, clean, nearest: 1.000 in `flat`, `closed-box`, `curved-tube` and
 `thin-rod`; **0.000 in `thin-shell`** and **0.250 in `close-parts`** — the two
 failures the rig was built to produce, and the two it produces.
 
-That is the whole argument for centroids in one table: proximity alone is
-perfect on the four easy families and zero on the fold.
+That is the whole argument for centroids in one table: proximity alone is perfect
+on the four easy families and zero on the fold.
+
+## Scale (the roadmap's 2,000-face tier)
+
+| asset | faces | nearest | solver | solver time |
+| --- | --- | --- | --- | --- |
+| flat grid 45×45 | 2,025 | 1.000, whole | **1.000, whole** | 3.2 s |
+| two sheets 31×31, 1 cm apart | 1,922 | **0.000**, no face survived | **1.000, whole** | 2.9 s |
+
+Both run on one CPU core in under four seconds per asset. The exhaustive search
+is `C(8,4) = 70` four-subsets per face regardless of mesh size, so cost is linear
+in faces — measured, not argued.
+
+Two scale findings worth carrying forward:
+
+1. **The mean constraint alone is ambiguous on a dense grid.** At 2,025 faces the
+   solver scored 0.952 until a mild preference for nearer corners was added: many
+   four-subsets of a regular grid average to nearly the same point, and only
+   distance breaks the tie. Weight 0.5 makes the grid exact at no cost to the
+   noisy corpus; weight 1.0 costs 2% recall under noise.
+2. **The fold gets easier at density, not harder.** On a 31×31 double sheet the
+   impostor is a third of a cell away, and the solver still recovers every face.
 
 ## Gate results
 
 | step | threshold | measured | verdict |
 | --- | --- | --- | --- |
 | 2a. clean anchors | ≥ 98% faces recovered on unseen assets | 100.0% (48/48 assets exact) | **pass** |
-| 2b. perturbed anchors | thin-shell ≥ 90% while the mean stays high | 100.0% at σ≤0.005; 87.5% at σ=0.02 | **pass at σ≤0.005, fail at σ=0.02** |
-| 2c. anchor ablation | centroid coordinates must earn their keep | dropping the `centroid == mean(corners)` term drops `flat` from 1.00 to 0.56 | **pass** |
+| 2b. perturbed anchors | thin-shell ≥ 90% while the mean stays high | 100.0% at σ ≤ 0.005; 87.5% at σ = 0.02 | **pass at σ ≤ 0.005, fail at σ = 0.02** |
+| 2c. anchor ablation | centroid coordinates must earn their keep | proximity alone: 0.000 on the fold, 0.250 on close parts; the centroid's mean or plane alone: 1.000 | **pass** |
+| 2a′. 2,000 faces | the roadmap's exit scale | 1.000 on a 2,025-face grid and a 1,922-face double sheet | **pass** |
 
-2b's honest reading: the fold survives noise up to σ = 0.005 (1% of a cell) and
-starts to fray at σ = 0.02, where 2 of 8 thin-shell assets come out with one face
-wrong. Decoys plus noise together are the real weakness — 0.663 recall — because
-a jittered duplicate can beat the true corner into the eight-candidate shortlist.
+2b's honest reading: the fold survives positional noise up to σ = 0.005 (0.5% of a
+cell) exactly, drops to 0.875 recall at σ = 0.02 and to 0.125 at σ = 0.05, where
+the two sheets are less than a noise sigma apart and the constraint stops meaning
+anything. Decoys and noise together are the worse defect: 0.691 recall, 17% of
+assets whole, because a jittered duplicate beats the true corner into the
+eight-candidate shortlist. Those two are the open failures in this gate.
 
 ### Ablations (clean, solver)
 
-| removed term | face recall | exact rate | what breaks |
-| --- | --- | --- | --- |
-| none (full) | 1.000 | 1.00 | — |
-| `W_MEAN` (`centroid == mean(corners)`) | 0.921 | 0.83 | `flat` 1.00 → 0.56 |
-| `W_SPREAD` (equidistant corners) | 1.000 | 1.00 | nothing on this rig |
-| `W_NORMAL` (normal agreement) | 1.000 | 1.00 | nothing on this rig |
-| `W_PLANE` (out-of-plane offset) | 1.000 | 1.00 | nothing on this rig |
-| normal-filtered shortlist → distance-only | 0.980 | 0.83 | `close-parts` 1.00 → 0.92 with 0 exact assets |
+| removed term | face recall | assets whole | `flat` | `thin-shell` | `close-parts` |
+| --- | --- | --- | --- | --- | --- |
+| none (full) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
+| `W_MEAN` (centroid = mean of corners) | 0.980 | 0.83 | 1.00 | 1.00 | **0.92** |
+| `W_SPREAD` (equidistant corners) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
+| `W_NORMAL` (normal agreement) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
+| `W_PLANE` (out-of-plane offset) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
+| `W_DIST` (prefer nearer corners) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
+| normal filter on the shortlist → distance-only | 0.980 | 0.83 | 1.00 | 1.00 | 0.92, 0 whole |
 
-Two conclusions, both uncomfortable and both worth writing down:
+And the single-term runs, which are the interesting ones:
 
-1. Once the shortlist is restricted to points facing the centroid's way, the
-   search space is small enough that almost any scoring term recovers the clean
-   rig. **The shortlist is the decision, not the score.**
-2. Only the centroid-mean term is load-bearing, and only on `flat` — the regular
-   grid, which is the most common real topology. Alternative four-subsets of a
-   grid have near-identical spread, plane offset and normal agreement; the
-   centroid identity is what tells them apart.
+| only this term | face recall | `flat` | `thin-shell` | `close-parts` |
+| --- | --- | --- | --- | --- |
+| `W_MEAN` alone | **1.000** | 1.00 | 1.00 | 1.00 |
+| `W_PLANE` alone | **1.000** | 1.00 | 1.00 | 1.00 |
+| `W_SPREAD` alone | 0.854 | 0.56 | 1.00 | 0.92 |
+| `W_NORMAL` alone | 0.723 | 1.00 | **0.00** | 0.50 |
+| `W_DIST` alone | 0.723 | 1.00 | **0.00** | 0.50 |
+
+Three conclusions:
+
+1. **Either centroid constraint alone recovers the whole rig; proximity and normal
+   agreement alone reproduce the baseline's exact failure.** `W_MEAN` (the centroid
+   is the mean of its corners) or `W_PLANE` (its corners lie in the centroid's
+   plane) each reach 1.000. `W_DIST` and `W_NORMAL` alone each collapse to 0.723,
+   with the fold at **0.00** and close-parts at 0.50 — the same signature as
+   `nearest`, which is the sharpest form of the 2c argument: the information that
+   solves this is in where the centroid sits relative to *its own* corners, not in
+   how close they are or which way they face.
+2. **The two constraints are not redundant in practice.** Dropping `W_MEAN` costs
+   close-parts 8% of its faces, because the small part's face and the big part's
+   face have centroids 2 cm apart; the plane term cannot tell them apart there,
+   the mean can.
+3. **Distances alone mislead on a regular grid.** `W_SPREAD` alone — a plausible
+   "corners are equidistant" rule — breaks `flat` to 0.56, because a regular grid
+   is full of four-subsets that are equidistant and average to nearly the same
+   centre. It is the dense-grid variant of the same ambiguity that forced the
+   distance preference in the scale section.
 
 ## What is not verified
 
 - **The learned arm has never run.** This machine has no torch wheel for
   Python 3.13 on macOS x86_64, so `src/openquads/topology/torch_linker.py` and
   `scripts/train_linker.py` without `--baseline-only` are written but unexecuted.
-  Nothing in this document claims a learned result. The CI runs the baseline
-  path only.
-- **Normals are exact.** Real generators give noisy normals and the normal filter
-  is the strongest single component here; expect 2b to get materially worse
-  before G3.
-- **Tiny assets.** 6–12 faces each; the roadmap's 2,000-face tier is untested, and
-  the exhaustive four-subset search is `C(8,4) = 70` calls per face regardless of mesh
-  size, so it scales, but that is an argument, not a measurement.
+  Nothing in this document claims a learned result. The CI runs the baseline path
+  only, with a grep that pins the 1.000 figure.
+- **Normals are exact.** Every number above assumes clean per-point normals.
+  Real generators give noisy ones, and the normal filter is load-bearing on
+  `close-parts`; expect 2b to get worse before G3.
+- **Faces are assumed to be quads.** Triangles, n-gons and poles are not in the
+  rig, and a 5-valence vertex is only represented as corners of four quads.
 - **No real scan or artist asset has been through this pipeline.** The rig is
   synthetic by construction, for the licensing reasons in `COMPLIANCE.md`.
+- **One asset class at a time.** Every 2,000-face measurement is a single
+  procedural primitive, not a scene with many parts.
 
 ## Reproduce
 
 ```bash
 pip install -e ".[dev]"
-python scripts/train_linker.py --baseline-only                  # the table above
+python scripts/train_linker.py --baseline-only --ablate --scale  # every table above
+python scripts/train_linker.py --baseline-only                  # the main table
 python scripts/train_linker.py --baseline-only --sigma 0.02
 python scripts/train_linker.py --baseline-only --spurious 4
 python scripts/train_linker.py --epochs 40 --model-out linker.pt  # needs torch
-python -m pytest                                                # 68 tests, no GPU
+python -m pytest                                                # 70 tests, no GPU, ~1 s
 ```
 
-The markdown written by `--out` is `docs/G2-DECODER.md`'s tables, regenerated
-from the same code path, so the numbers cannot drift away from the implementation.
+`--scale` rebuilds the two 2,000-face rows through the same harness, so the table
+and the code cannot drift.

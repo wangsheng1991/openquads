@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from openquads.topology import dataset, harness, synth  # noqa: E402
+from openquads.topology import dataset, harness, linkers, synth  # noqa: E402
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -42,7 +42,74 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--model-out", type=Path, default=None, help="save the trained weights here")
     parser.add_argument("--baseline-only", action="store_true", help="skip training; geometric arms only")
     parser.add_argument("--dry-run", action="store_true", help="build data, print shapes, evaluate baselines, exit")
+    parser.add_argument("--ablate", action="store_true", help="print the scoring-term ablation tables")
+    parser.add_argument("--scale", action="store_true", help="print the 2,000-face rows")
     return parser.parse_args(argv)
+
+
+TERMS = ("W_MEAN", "W_SPREAD", "W_NORMAL", "W_PLANE", "W_DIST")
+
+
+def ablate(assets) -> str:
+    """Drop each term in turn, then keep each term alone. Restores the weights."""
+    saved = {name: getattr(linkers, name) for name in TERMS}
+    lines = [
+        "| removed term | face recall | assets whole | `flat` | `thin-shell` | `close-parts` |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+
+    def cells():
+        result = harness.evaluate(assets, harness.solver_linker, with_score=False)
+        overall = result["overall"]
+        parts = [
+            f"{result['by_category'][c]['face_recall']:.2f}"
+            for c in ("flat", "thin-shell", "close-parts")
+        ]
+        return f"{overall['face_recall']:.3f} | {overall['exact_rate']:.2f} | " + " | ".join(parts)
+
+    try:
+        lines.append(f"| none (full) | {cells()} |")
+        for name in TERMS:
+            setattr(linkers, name, 0.0)
+            lines.append(f"| `{name}` | {cells()} |")
+            setattr(linkers, name, saved[name])
+        lines += ["", "| only this term | face recall | `flat` | `thin-shell` | `close-parts` |", "| --- | --- | --- | --- | --- |"]
+        for name in TERMS:
+            for other in TERMS:
+                setattr(linkers, other, 0.0)
+            setattr(linkers, name, saved[name])
+            result = harness.evaluate(assets, harness.solver_linker, with_score=False)
+            parts = [
+                f"{result['by_category'][c]['face_recall']:.2f}"
+                for c in ("flat", "thin-shell", "close-parts")
+            ]
+            lines.append(f"| `{name}` alone | {result['overall']['face_recall']:.3f} | " + " | ".join(parts) + " |")
+    finally:
+        for name, value in saved.items():
+            setattr(linkers, name, value)
+    return "\n".join(lines)
+
+
+def scale_table() -> str:
+    """The roadmap's 2,000-face tier, on the two shapes that matter."""
+    import time
+
+    lines = ["| asset | faces | nearest | solver | solver time |", "| --- | --- | --- | --- | --- |"]
+    for label, mesh in (
+        ("flat grid 45x45", synth.grid_plane(45, 45)),
+        ("two sheets 31x31, 1 cm apart", synth.thin_shell(gap=0.01, rows=31, cols=31)),
+    ):
+        asset = synth.SyntheticAsset(label, label, mesh)
+        nearest = harness.evaluate_asset(asset, harness.nearest_linker, with_score=False)
+        start = time.time()
+        solved = harness.evaluate_asset(asset, harness.solver_linker, with_score=False)
+        elapsed = time.time() - start
+        lines.append(
+            f"| {label} | {len(mesh.faces):,} | {nearest.matched / nearest.truth_faces:.3f}, "
+            f"{'whole' if nearest.exact else 'not whole'} | **{solved.matched / solved.truth_faces:.3f}, "
+            f"{'whole' if solved.exact else 'not whole'}** | {elapsed:.1f} s |"
+        )
+    return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,6 +129,12 @@ def main(argv: list[str] | None = None) -> int:
     if not examples:
         print("no training examples — nothing to do", file=sys.stderr)
         return 2
+    if args.ablate:
+        print(ablate(test_assets))
+        print()
+    if args.scale:
+        print(scale_table())
+        print()
     if args.dry_run:
         print("dry run: baselines only, no training")
         args.baseline_only = True

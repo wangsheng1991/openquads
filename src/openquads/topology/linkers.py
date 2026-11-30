@@ -32,6 +32,11 @@ W_MEAN = 4.0
 W_SPREAD = 1.0
 W_NORMAL = 2.0
 W_PLANE = 1.0
+# Prefer nearer corners when the geometry is equally plausible. Without it a dense
+# regular grid is ambiguous — many four-subsets average to the same centroid — and
+# the solver loses 5% of a 2,025-face grid to look-alike quads. At 0.5 that grid is
+# exact and the noisy corpus is unchanged; at 1.0 it costs 2% recall under noise.
+W_DIST = 0.5
 
 
 def nearest(anchors: Anchors, k: int = 4) -> list[list[int]]:
@@ -126,7 +131,11 @@ def _subset_score(anchors: Anchors, centroid_index: int, chosen, scale: float) -
         plane += abs(_dot(offset, n_c)) / scale
     plane /= k
     return -(
-        W_MEAN * mean_dev + W_SPREAD * spread + W_NORMAL * (1.0 - cos) + W_PLANE * plane
+        W_MEAN * mean_dev
+        + W_SPREAD * spread
+        + W_NORMAL * (1.0 - cos)
+        + W_PLANE * plane
+        + W_DIST * average / scale
     )
 
 

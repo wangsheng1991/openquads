@@ -72,6 +72,26 @@ def test_solver_recovers_the_two_sheets_of_a_thin_shell():
     assert recovered == truth
 
 
+def test_solver_recovers_a_dense_grid():
+    # At 900 faces a regular grid is ambiguous by centroid alone: many four-subsets
+    # average to nearly the same point. Without the distance preference this returns
+    # 874 of 900 faces and every one of the 26 misses is a look-alike quad.
+    mesh = synth.grid_plane(30, 30)
+    anchors = extract(mesh)
+    recovered = {frozenset(c) for c in linkers.solver(anchors)}
+    assert recovered == {frozenset(f) for f in mesh.faces}
+
+
+def test_proximity_alone_still_fails_on_a_thin_shell():
+    # The invariant the representation exists for: scoring by distance (or by normal
+    # agreement, which is identical across two parallel sheets) cannot separate them,
+    # and the centroid constraint can.
+    anchors = extract(synth.thin_shell(gap=0.01))
+    truth = {frozenset(f) for f in anchors.truth}
+    assert {frozenset(c) for c in linkers.nearest(anchors)} != truth
+    assert {frozenset(c) for c in linkers.solver(anchors)} == truth
+
+
 def test_solver_handles_centroids_with_fewer_candidates_than_corners():
     anchors = extract(synth.grid_plane(1, 1))
     # A one-quad plane has exactly four points, so every subset is the whole set.

@@ -100,12 +100,16 @@ exact face-set matching:
 | condition | four nearest points | centroid solver |
 | --- | --- | --- |
 | clean anchors | 0.663 recall · 67% of assets whole | **1.000 · 100%** |
-| 1% positional noise | 0.584 · 50% | **1.000 · 100%** |
-| 4 decoy points | 0.307 · 0% | **0.980 · 83%** |
-| noise + decoys | 0.250 · 0% | 0.663 · 17% *(the open failure)* |
+| 2% positional noise | 0.564 · 50% | **0.980 · 83%** |
+| 4 decoy points | 0.307 · 0% | **0.960 · 83%** |
+| noise + decoys | 0.250 · 0% | 0.691 · 17% *(the open failure)* |
+| two sheets, 1,922 faces | 0.000 · 0% | **1.000 · 100%** |
 
 Proximity is perfect on flat, boxed, tubular and rod-like assets and **zero on a
-folded thin shell** — which is the entire argument for centroid conditioning.
+folded thin shell** — which is the entire argument for centroid conditioning. At
+2,000 faces the solver recovers both the dense grid and the fold whole, on one CPU
+core in about three seconds per asset.
+
 Design, ablations, thresholds and what is deliberately unverified:
 [docs/G2-DECODER.md](docs/G2-DECODER.md).
 
