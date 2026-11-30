@@ -1,0 +1,21 @@
+QuadSmith
+Copyright 2026 Wang Sheng
+
+This product includes software developed as part of the QuadSmith project
+(https://github.com/quadsmith/quadsmith).
+
+QuadSmith is independent research. It is not affiliated with, endorsed by, or
+derived from VAST / Tripo AI, Microsoft, Huawei, or any of the projects it
+benchmarks against or builds upon.
+
+Prior work this project builds on, credited in docs/ARCHITECTURE.md:
+
+  TRELLIS.2      Microsoft, MIT
+  SQuadGen       Microsoft Research Asia and Tsinghua University, MIT
+  SUPRA-Tex      Huawei and collaborators, MIT with third-party terms
+  QuadLink       arXiv 2605.16813 (method: centroid-conditioned vertex linking)
+  Nexus          arXiv 2607.13563 (method: octree vertex diffusion, continuous
+                 topology field)
+
+No code, weights, datasets or generated assets from these projects are
+redistributed in this repository.

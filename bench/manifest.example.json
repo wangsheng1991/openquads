@@ -1,0 +1,16 @@
+{
+  "corpus": "example-fixtures",
+  "baseline_label": "synthetic triangle mesh (fixture, not a vendor run)",
+  "items": [
+    {
+      "id": "grid-vs-tri-cube",
+      "ours": "../samples/quad-grid.obj",
+      "baseline": "../samples/tri-cube.obj"
+    },
+    {
+      "id": "cube-vs-broken-cube",
+      "ours": "../samples/quad-cube.obj",
+      "baseline": "../samples/broken-quad-cube.obj"
+    }
+  ]
+}

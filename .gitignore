@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Benchmark artefacts: meshes and reports are produced locally, never committed.
+bench/assets/
+bench/out/
+samples/
+*.score.json
+report.md
+scorecard.md
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
