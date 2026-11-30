@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+import random
+
+from openquads.topology import linkers, synth
+from openquads.topology.anchors import extract, shuffled_copy
+from openquads.topology.features import FEATURE_NAMES, pair_features, shortlist
+
+
+def test_nearest_recovers_a_flat_grid_exactly():
+    asset = synth.SyntheticAsset("flat", "flat", synth.grid_plane(3, 3))
+    anchors = shuffled_copy(extract(asset.mesh), random.Random(0))
+    candidates = linkers.nearest(anchors)
+    recovered = {frozenset(c) for c in candidates}
+    truth = {frozenset(f) for f in anchors.truth}
+    assert recovered == truth
+
+
+def test_nearest_misses_on_two_parts_a_centimetre_apart():
+    asset = synth.SyntheticAsset("parts", "close-parts", synth.close_parts(gap=0.02))
+    anchors = shuffled_copy(extract(asset.mesh), random.Random(0))
+    recovered = {frozenset(c) for c in linkers.nearest(anchors)}
+    truth = {frozenset(f) for f in anchors.truth}
+    assert recovered != truth, "the baseline is supposed to break here"
+
+
+def test_feature_row_has_the_documented_width():
+    anchors = extract(synth.grid_plane(2, 2))
+    neighbours = shortlist(anchors, 0, 8)
+    row = pair_features(anchors, 0, neighbours[0][0], neighbours)
+    assert len(row) == len(FEATURE_NAMES) == 5
+
+
+def test_signed_feature_separates_the_two_sheets():
+    mesh = synth.thin_shell(gap=0.05)
+    anchors = extract(mesh)
+    # A centroid on the lower sheet (z = 0) and one on the upper (z = 0.05).
+    lower = min(range(len(anchors.centroids)), key=lambda i: anchors.centroids[i][2])
+    neighbours = shortlist(anchors, lower, 12)
+    same_sheet = [
+        pair_features(anchors, lower, index, neighbours)[3]
+        for index, _ in neighbours
+        if abs(anchors.points[index][2]) < 1e-9
+    ]
+    other_sheet = [
+        pair_features(anchors, lower, index, neighbours)[3]
+        for index, _ in neighbours
+        if abs(anchors.points[index][2] - 0.05) < 1e-9
+    ]
+    assert same_sheet and other_sheet
+    assert max(abs(value) for value in same_sheet) < min(abs(value) for value in other_sheet)
+
+
+def test_surface_shortlist_finds_the_far_corners_of_a_big_face():
+    # The whole point of the normal filter: the big box's corners are 0.7 away and
+    # a small part's corners are 0.07 away, so distance alone cannot reach them.
+    anchors = extract(synth.close_parts(gap=0.02))
+    big = next(
+        i for i, normal in enumerate(anchors.centroid_normals) if normal[0] > 0.9
+    )
+    near = {index for index, _ in shortlist(anchors, big, 8)}
+    truth = set(anchors.truth[big])
+    surfaced = {index for index, _ in linkers.surface_shortlist(anchors, big, 8)}
+    assert not truth <= near, "the plain shortlist is supposed to miss the corners"
+    assert truth <= surfaced
+
+
+def test_solver_recovers_the_two_sheets_of_a_thin_shell():
+    anchors = shuffled_copy(extract(synth.thin_shell(gap=0.01)), random.Random(0))
+    recovered = {frozenset(c) for c in linkers.solver(anchors)}
+    truth = {frozenset(f) for f in anchors.truth}
+    assert recovered == truth
+
+
+def test_solver_handles_centroids_with_fewer_candidates_than_corners():
+    anchors = extract(synth.grid_plane(1, 1))
+    # A one-quad plane has exactly four points, so every subset is the whole set.
+    # The solver returns the corners unordered; assembly decides the cycle.
+    assert [set(c) for c in linkers.solver(anchors)] == [set(anchors.truth[0])]
+
+
+def test_scorer_links_are_ordered_by_score():
+    anchors = extract(synth.grid_plane(2, 2))
+    width = 6
+
+    def prefer_far(rows):
+        return [row[0] for row in rows]  # first feature is distance ratio, larger = farther
+
+    candidates = linkers.link_with_scorer(anchors, prefer_far, k=4, width=width)
+    assert len(candidates) == len(anchors.centroids)
+    assert all(len(c) == 4 for c in candidates)

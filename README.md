@@ -20,7 +20,7 @@ from image to editable asset, with the numbers attached.
 
 | | commercial image-to-3D (e.g. Tripo P2.0) | OpenQuads today |
 | --- | --- | --- |
-| native quad output | yes, up to 25,000 quads | **not yet** — pipeline stage specified, not trained |
+| native quad output | yes, up to 25,000 quads | **not yet** — decoder gate G2 passed from *given* anchors, generator not wired |
 | face-budget conditioning | yes | planned (G3) |
 | editable master file | vendor-dependent export | OBJ master + GLB preview, by design |
 | published repair-time benchmark | no | **yes** — this repository |
@@ -31,7 +31,7 @@ Two of those rows are honest gaps, and the README will keep saying so until they
 are not.
 
 ```
-status   v0.1 · measurement layer complete · generation pipeline not wired yet
+status   v0.2 · measurement layer complete · decoder gate G2 passed · generation pipeline not wired yet
 license  Apache-2.0
 python   3.10+
 deps     none at runtime (stdlib only)
@@ -68,6 +68,7 @@ pip install -e .                       # no runtime dependencies
 openquads samples ./samples            # synthetic fixtures used by the tests
 openquads score samples/quad-grid.obj
 openquads compare bench/manifest.example.json --md report.md
+python scripts/train_linker.py --baseline-only   # the G2 decoder experiment, no GPU
 ```
 
 ```
@@ -88,6 +89,25 @@ baseline exports on the same corpus:
 | asset | faces | quads | topology | geometry | editability | texture | composite | Δ composite |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | *(illustrative)* camera-01 | 1998 | 1998 / 1998 | 100.0 / 96.2 | 99.1 / 88.4 | 74.3 / 61.0 | 81.2 / 79.9 | 89.4 / 82.6 | +6.8 |
+
+### The decoder experiment, measured
+
+G2 asks whether quad connectivity can be recovered from *correct* anchors (one
+point per vertex, one per face centroid, plus a face budget) — the fork every
+downstream stage depends on. Six procedural failure modes, 48 held-out assets,
+exact face-set matching:
+
+| condition | four nearest points | centroid solver |
+| --- | --- | --- |
+| clean anchors | 0.663 recall · 67% of assets whole | **1.000 · 100%** |
+| 1% positional noise | 0.584 · 50% | **1.000 · 100%** |
+| 4 decoy points | 0.307 · 0% | **0.980 · 83%** |
+| noise + decoys | 0.250 · 0% | 0.663 · 17% *(the open failure)* |
+
+Proximity is perfect on flat, boxed, tubular and rod-like assets and **zero on a
+folded thin shell** — which is the entire argument for centroid conditioning.
+Design, ablations, thresholds and what is deliberately unverified:
+[docs/G2-DECODER.md](docs/G2-DECODER.md).
 
 The harness never calls a vendor API itself — you export the baseline once, under
 whatever licence you have, and the comparison is reproducible from files. Why
@@ -114,8 +134,10 @@ Being explicit, because a benchmark project that hides its gaps is worthless:
 - **No generation pipeline in this repository.** The image → geometry → quad
   layout → texture chain is specified in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
   and runs on upstream projects that need a CUDA GPU; nothing here fakes it.
-- **No trained model.** The face decoder is the first experiment, gated in
-  [docs/ROADMAP.md](docs/ROADMAP.md).
+- **No trained model.** The decoder's geometric arms are measured
+  ([docs/G2-DECODER.md](docs/G2-DECODER.md)); the learned arm is written but has
+  never executed, because this machine has no torch wheel for Python 3.13 on
+  macOS x86_64. No learned result is claimed anywhere in this repository.
 - **No published comparison numbers.** The table above is the *shape* of a
   report; real rows require baseline exports on the same corpus.
 
