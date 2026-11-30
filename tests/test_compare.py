@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 
-from quadsmith import compare
-from quadsmith.mesh import quad_cube, quad_grid, tri_cube, write_mesh
+from openquads import compare
+from openquads.mesh import quad_cube, quad_grid, tri_cube, write_mesh
 
 
 def _manifest(tmp_path, items):

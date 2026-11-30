@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from quadsmith.mesh import Mesh, quad_cube, quad_grid, read_mesh, to_obj, tri_cube, write_mesh
+from openquads.mesh import Mesh, quad_cube, quad_grid, read_mesh, to_obj, tri_cube, write_mesh
 
 
 def test_quad_cube_shape():

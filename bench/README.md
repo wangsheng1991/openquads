@@ -15,8 +15,8 @@ bench/
 ## Run one
 
 ```bash
-quadsmith samples samples                 # fixtures, so the example manifest runs
-quadsmith compare bench/manifest.example.json --md bench/out/report.md
+openquads samples samples                 # fixtures, so the example manifest runs
+openquads compare bench/manifest.example.json --md bench/out/report.md
 ```
 
 ## Write a real manifest

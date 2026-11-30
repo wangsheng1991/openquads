@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from quadsmith.loops import strips, summarise
-from quadsmith.mesh import quad_cube, quad_grid, tri_cube
+from openquads.loops import strips, summarise
+from openquads.mesh import quad_cube, quad_grid, tri_cube
 
 
 def test_grid_strips_are_rows_plus_columns_and_none_close():
@@ -30,7 +30,7 @@ def test_triangle_mesh_has_no_strips():
 
 
 def test_strip_does_not_run_through_a_triangle():
-    from quadsmith.mesh import Mesh
+    from openquads.mesh import Mesh
 
     # Two quads joined edge-to-edge, with a triangle glued into a third edge.
     verts = [

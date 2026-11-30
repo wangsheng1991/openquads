@@ -45,7 +45,7 @@ Never compare a Mode A score against a Mode B score.
 
 ## 3. Automated metrics
 
-All computed by `quadsmith.score.assess`, from a mesh file, deterministically.
+All computed by `openquads.score.assess`, from a mesh file, deterministically.
 
 | metric | definition | where |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ Everything else is supporting evidence.
 ```markdown
 ## <corpus> · <budget> · <mode A|B>
 Baseline: <vendor / tool> <version> <date> <settings>
-Ours: quadsmith <git sha>
+Ours: openquads <git sha>
 
 | asset | faces | quads | topology | geometry | editability | texture | composite | Δ | repair min (ours) | repair min (base) |
 ...

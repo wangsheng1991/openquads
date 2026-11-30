@@ -20,7 +20,7 @@ image
 quad asset  →  asset.obj (editable master) + asset.glb (preview)
   │
   ▼
-[quadsmith score]      the scorecard this repository ships
+[openquads score]      the scorecard this repository ships
 ```
 
 **Why texturing happens *after* topology.** Retopology destroys the UV atlas the
@@ -35,13 +35,13 @@ is unusable in a DCC tool.
 
 | module | responsibility | notes |
 | --- | --- | --- |
-| `quadsmith.mesh` | `Mesh` model, OBJ + ASCII PLY readers, exact round-trip writer | stdlib only; no numpy, no trimesh |
-| `quadsmith.metrics` | topology / geometry measurement | every count is derived from an explicit edge map |
-| `quadsmith.loops` | quad strip (edge-loop band) extraction | orbit of `(face, axis)` states |
-| `quadsmith.uv` | atlas coverage and texel-density spread | 64×64 probe, documented constant |
-| `quadsmith.score` | pillars + composite | formulas live in docs/BENCHMARK.md and in one function |
-| `quadsmith.compare` | manifest-driven side-by-side scoring | never calls a vendor API |
-| `quadsmith.cli` | `score` / `compare` / `samples` | the whole surface, no hidden commands |
+| `openquads.mesh` | `Mesh` model, OBJ + ASCII PLY readers, exact round-trip writer | stdlib only; no numpy, no trimesh |
+| `openquads.metrics` | topology / geometry measurement | every count is derived from an explicit edge map |
+| `openquads.loops` | quad strip (edge-loop band) extraction | orbit of `(face, axis)` states |
+| `openquads.uv` | atlas coverage and texel-density spread | 64×64 probe, documented constant |
+| `openquads.score` | pillars + composite | formulas live in docs/BENCHMARK.md and in one function |
+| `openquads.compare` | manifest-driven side-by-side scoring | never calls a vendor API |
+| `openquads.cli` | `score` / `compare` / `samples` | the whole surface, no hidden commands |
 
 Runtime dependencies: none. A reviewer can read the path from file bytes to
 scorecard without trusting a black box, and CI runs on a stock Python image.
@@ -113,7 +113,7 @@ python -m squadgen.infer --input geometry.obj --out layout.obj
 # texture
 python -m supratex.texture --mesh layout.obj --image ref.png --out textured.glb
 # measure
-quadsmith score layout.obj --json layout.json
+openquads score layout.obj --json layout.json
 ```
 
-A run is only "done" when `quadsmith compare` produces a row for it.
+A run is only "done" when `openquads compare` produces a row for it.

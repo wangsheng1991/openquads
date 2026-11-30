@@ -1,4 +1,4 @@
-"""Command line entry point: ``quadsmith score``, ``quadsmith compare``, ``quadsmith samples``."""
+"""Command line entry point: ``openquads score``, ``openquads compare``, ``openquads samples``."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ def cmd_samples(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="quadsmith",
+        prog="openquads",
         description="Measure and compare quad-mesh assets: topology, editability, UV usage.",
     )
     sub = parser.add_subparsers(dest="command", required=True)

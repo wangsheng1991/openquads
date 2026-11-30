@@ -164,7 +164,7 @@ def to_obj(mesh: Mesh) -> str:
     # repr() of a float is its shortest round-tripping form: an export/import cycle
     # must not move a vertex, or the comparison harness would be measuring the
     # writer rather than the asset.
-    out: list[str] = [f"# quadsmith export of {len(mesh.faces)} faces"]
+    out: list[str] = [f"# openquads export of {len(mesh.faces)} faces"]
     out += [f"v {x!r} {y!r} {z!r}" for x, y, z in mesh.vertices]
     if mesh.has_uvs:
         out += [f"vt {u!r} {v!r}" for u, v in mesh.uvs]

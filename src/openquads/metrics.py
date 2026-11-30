@@ -1,4 +1,4 @@
-"""Topology and geometry measurements for a :class:`~quadsmith.mesh.Mesh`.
+"""Topology and geometry measurements for a :class:`~openquads.mesh.Mesh`.
 
 Every number here is deterministic and needs no ground-truth asset, no GPU and
 no renderer, which is what makes the comparison harness reproducible on a laptop

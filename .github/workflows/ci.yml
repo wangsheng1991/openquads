@@ -23,6 +23,6 @@ jobs:
         run: python -m pytest
       - name: CLI smoke test
         run: |
-          python -m quadsmith.cli samples /tmp/samples
-          python -m quadsmith.cli score /tmp/samples/quad-cube.obj --json /tmp/score.json
+          python -m openquads.cli samples /tmp/samples
+          python -m openquads.cli score /tmp/samples/quad-cube.obj --json /tmp/score.json
           python -c "import json; r=json.load(open('/tmp/score.json')); assert r['score']['topology']==100.0, r['score']; print('CLI smoke test passed:', r['score'])"

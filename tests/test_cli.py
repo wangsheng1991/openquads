@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from quadsmith.cli import main
+from openquads.cli import main
 
 
 def test_samples_then_score(tmp_path, capsys):

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from quadsmith.mesh import broken_mesh, quad_cube, quad_grid, tri_cube
-from quadsmith.score import WEIGHTS, assess, composite
+from openquads.mesh import broken_mesh, quad_cube, quad_grid, tri_cube
+from openquads.score import WEIGHTS, assess, composite
 
 
 def test_weights_sum_to_one():

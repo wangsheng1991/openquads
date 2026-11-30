@@ -1,4 +1,4 @@
-"""quadsmith — measure quad-mesh assets, and compare them against a commercial baseline."""
+"""openquads — measure quad-mesh assets, and compare them against a commercial baseline."""
 
 from __future__ import annotations
 

@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "quadsmith"
+name = "openquads"
 version = "0.1.0"
 description = "Measure quad-mesh assets and compare them against a commercial baseline."
 readme = "README.md"
@@ -23,10 +23,10 @@ dependencies = []
 dev = ["pytest>=8"]
 
 [project.urls]
-Homepage = "https://github.com/quadsmith/quadsmith"
+Homepage = "https://github.com/wangsheng1991/openquads"
 
 [project.scripts]
-quadsmith = "quadsmith.cli:main"
+openquads = "openquads.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

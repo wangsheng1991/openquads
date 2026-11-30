@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from quadsmith.mesh import Mesh, quad_cube, quad_grid
-from quadsmith.uv import measure
+from openquads.mesh import Mesh, quad_cube, quad_grid
+from openquads.uv import measure
 
 
 def test_mesh_without_uvs_reports_absent():

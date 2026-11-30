@@ -12,7 +12,7 @@ Ship a scorecard that two people can reproduce from the same files.
 - [x] manifest-driven comparison against a baseline mesh
 - [x] CI on Python 3.10–3.13, synthetic fixtures with hand-checked numbers
 
-**Exit test:** a stranger runs `pytest` and `quadsmith compare` on the example
+**Exit test:** a stranger runs `pytest` and `openquads compare` on the example
 manifest and gets byte-identical numbers to CI.
 
 ## G1 — a pipeline that runs end to end

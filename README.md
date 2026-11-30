@@ -1,8 +1,9 @@
-# QuadSmith
+# OpenQuads
 
-**An open, measurable path from one image to an editable quad-mesh asset.**
+**The open alternative to commercial image-to-3D APIs — judged on the one number
+they do not publish: how much an artist still has to fix.**
 
-QuadSmith is a research project with a published scorecard. It aims at one
+OpenQuads is a research project with a published scorecard. It aims at one
 specific claim, and it refuses to make any other:
 
 > At the same face budget, a quad mesh produced by this project needs *less
@@ -10,6 +11,24 @@ specific claim, and it refuses to make any other:
 
 Everything here exists to test that claim in public — starting with the part
 nobody in the open-source 3D ecosystem publishes: **how you measure it.**
+
+The name is the positioning, in the `OpenSora` / `OpenLLaMA` sense: quad meshes
+are the feature commercial APIs charge for, so here is the open path to them —
+from image to editable asset, with the numbers attached.
+
+### Where it stands
+
+| | commercial image-to-3D (e.g. Tripo P2.0) | OpenQuads today |
+| --- | --- | --- |
+| native quad output | yes, up to 25,000 quads | **not yet** — pipeline stage specified, not trained |
+| face-budget conditioning | yes | planned (G3) |
+| editable master file | vendor-dependent export | OBJ master + GLB preview, by design |
+| published repair-time benchmark | no | **yes** — this repository |
+| licence | closed, per-credit | Apache-2.0 |
+| cost per asset | per generation | your electricity |
+
+Two of those rows are honest gaps, and the README will keep saying so until they
+are not.
 
 ```
 status   v0.1 · measurement layer complete · generation pipeline not wired yet
@@ -32,7 +51,7 @@ SUPRA-Tex textures an arbitrary mesh — but nothing publishes an honest,
 same-face-count measurement of the thing studios actually pay for, which is
 *how much work is left for a human*.
 
-QuadSmith is two things in one repository:
+OpenQuads is two things in one repository:
 
 1. **The scorecard** — deterministic, dependency-free measurements of a quad
    asset's topology, geometry, editability and texture usage, plus a harness that
@@ -46,9 +65,9 @@ QuadSmith is two things in one repository:
 
 ```bash
 pip install -e .                       # no runtime dependencies
-quadsmith samples ./samples            # synthetic fixtures used by the tests
-quadsmith score samples/quad-grid.obj
-quadsmith compare bench/manifest.example.json --md report.md
+openquads samples ./samples            # synthetic fixtures used by the tests
+openquads score samples/quad-grid.obj
+openquads compare bench/manifest.example.json --md report.md
 ```
 
 ```
@@ -61,7 +80,7 @@ samples/quad-grid.obj
   composite      87.5
 ```
 
-`quadsmith compare` reads a manifest that pairs our exported mesh with a
+`openquads compare` reads a manifest that pairs our exported mesh with a
 baseline mesh for each asset and writes a per-asset table plus the aggregate.
 The row below is the **layout of a report, not a measurement** — real rows need
 baseline exports on the same corpus:
@@ -102,7 +121,7 @@ Being explicit, because a benchmark project that hides its gaps is worthless:
 
 ## Prior art and credits
 
-QuadSmith builds on, and takes its measurement cues from:
+OpenQuads builds on, and takes its measurement cues from:
 
 - **TRELLIS.2** (Microsoft, MIT) — image-to-3D geometry with PBR output.
 - **SQuadGen** (MSRA + Tsinghua, SIGGRAPH 2026, MIT) — quad layout synthesis, and

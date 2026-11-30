@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from quadsmith.mesh import Mesh, broken_mesh, quad_cube, quad_grid, tri_cube
-from quadsmith.metrics import build_edge_map, edge_loops, measure
+from openquads.mesh import Mesh, broken_mesh, quad_cube, quad_grid, tri_cube
+from openquads.metrics import build_edge_map, edge_loops, measure
 
 
 def test_quad_cube_is_a_closed_manifold():
