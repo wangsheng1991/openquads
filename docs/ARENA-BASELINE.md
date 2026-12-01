@@ -24,6 +24,28 @@ This is not a leaderboard re-run. Elo already exists. This is a measurement of t
 
     python scripts/arena_baseline.py --prompts 3 --out /tmp/arena.md
 
+## The same prompt, three models
+
+*A photograph of a portrait of a statue of a pharaoh wearing steampunk glasses* —
+one prompt, three downloads, rendered from the files themselves at native density.
+No retouching, no decimation, no picking the good angle: each sits in the same
+camera, framed on its own bounding sphere.
+
+| TRELLIS · 33,460 triangles | Hunyuan3D-2.1 · 40,000 triangles | Meshy-6 · 299,306 triangles |
+| --- | --- | --- |
+| ![TRELLIS](figures/arena-trellis.png) | ![Hunyuan3D-2.1](figures/arena-hunyuan3d-21.png) | ![Meshy-6](figures/arena-meshy-6.png) |
+
+This is what "it works" looks like in 2026, and it is the reason the rest of this
+repository is not a leaderboard. All three are recognisable; two are a head and
+shoulders with the glasses modelled; the third spends nine times the triangles of
+the first to say the same thing. None of them is a quad mesh, none of them has a
+face budget you chose, and the thing an artist would do next — retopologise — is
+identical in all three cases.
+
+The images are renders of MIT-licensed arena assets, produced at bake time from
+files that are downloaded and deleted; the meshes themselves are not in this
+repository. `python scripts/arena_render.py` regenerates all three.
+
 ## Measured (2026-12-01)
 
 ![Ten models, the same three prompts: triangle budgets from 12,664 to 1,882,532](figures/arena-budget.svg)

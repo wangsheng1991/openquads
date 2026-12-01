@@ -29,9 +29,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from openquads.mesh import Mesh  # noqa: E402
+from openquads.mesh import Mesh, read_ply  # noqa: E402
 from openquads.topology import harness, linkers, synth  # noqa: E402
 from openquads.topology.anchors import extract  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -118,8 +120,9 @@ PAGE = """<!doctype html>
   </table>
 </section>
 <footer>
-  Baked by <code>scripts/make_viewer.py</code> from this repository's own synthetic corpus —
-  no third-party asset, no model weights, nothing loaded from a network.
+  Baked by <code>scripts/make_viewer.py</code> — one attributable MIT artist mesh
+  (<code>assets/real</code>) plus this repository's own synthetic corpus. No model weights,
+  nothing loaded from a network.
 </footer>
 <script>
 const DATA = __DATA__;
@@ -350,6 +353,16 @@ select(0);
 # Every case names its own generator call, so the file is the record of what was
 # measured: no hidden defaults, no "the corpus" standing in for a specific mesh.
 CASES = [
+    dict(
+        label="duck · 2,144 quads",
+        category="artist",
+        build=lambda: read_ply(ROOT / "assets" / "real" / "duck_quad.ply"),
+        note="<b>A real asset, and the reason the rest of this page is not enough.</b> "
+        "2,144 quads, every face a quad, closed, one shell — an artist mesh from "
+        "QuadTools4SquadGen (MIT), not ours. Its faces are stripped like everyone else's and "
+        "its connectivity has to come back from 4,290 points. Proximity recovers 1,871 of the "
+        "2,144 faces; the centroid constraint recovers all of them.",
+    ),
     dict(
         label="flat 10×10",
         category="flat",

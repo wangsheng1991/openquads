@@ -131,3 +131,14 @@ def test_viewer_carries_the_unselected_dozen():
     assert all("not chosen for this page" in case["note"] for case in held)
     assert payload["heldOut"]["solved"] == 1.0
     assert payload["heldOut"]["nearest"] < 0.8, payload["heldOut"]
+
+
+def test_viewer_opens_with_a_real_asset():
+    """The first thing on the page is one real, attributable artist mesh."""
+    cases = make_viewer._payload()["cases"]
+    duck = cases[0]
+    assert duck["label"].startswith("duck")
+    assert duck["faces"] == 2144
+    assert 0.86 < duck["nearest"] < 0.88, duck["nearest"]
+    assert duck["solved"] == 1.0
+    assert "QuadTools4SquadGen" in duck["note"]

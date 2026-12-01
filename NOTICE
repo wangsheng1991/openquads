@@ -17,5 +17,9 @@ Prior work this project builds on, credited in docs/ARCHITECTURE.md:
   Nexus          arXiv 2607.13563 (method: octree vertex diffusion, continuous
                  topology field)
 
-No code, weights, datasets or generated assets from these projects are
-redistributed in this repository.
+No code, weights or datasets from these projects are redistributed in this
+repository.
+
+One asset is, and it is named: `assets/real/duck_quad.ply`, a 2,144-quad artist
+mesh from QuadTools4SquadGen (MIT), redistributed unmodified so the viewer bakes
+from a file. Attribution: assets/real/README.md.

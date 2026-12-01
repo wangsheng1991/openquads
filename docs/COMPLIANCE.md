@@ -50,6 +50,16 @@ We call them; we do not vendor or redistribute them.
 ## 4. What this repository ships
 
 - our source code, tests, documentation and synthetic fixtures;
+- **one named exception**, because a screenshot is not a reproduction:
+  `assets/real/duck_quad.ply`, an MIT-licensed artist quad mesh from
+  QuadTools4SquadGen, committed with attribution in `assets/real/README.md` so
+  `docs/viewer.html` regenerates from a file in the repository. It is comparison
+  geometry: never trained on, never presented as a claim about its author;
+- **rendered comparison images** from the 3D Arena corpus
+  (`docs/figures/arena-*.png`): MIT-licensed model outputs, attributed per model in
+  `docs/ARENA-BASELINE.md`, rendered at bake time from files that are downloaded and
+  deleted. They illustrate a measurement; they are not a quality claim about a
+  vendor, and they are never training data;
 - no model weights, no datasets, no vendor assets, no third-party binaries.
 
 Model weights produced by this project will be released under a licence chosen at
