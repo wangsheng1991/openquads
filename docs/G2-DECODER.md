@@ -1,5 +1,7 @@
 # G2 — the decoder experiment
 
+![Face recall by failure mode](figures/g2-categories.svg)
+
 **Question.** If a generator hands us *correct* anchors — one point per vertex with
 its normal, one point per face centroid with the face normal, and a face budget —
 can we recover the quad connectivity? Everything downstream of the image encoder

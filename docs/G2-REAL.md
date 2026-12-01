@@ -101,6 +101,8 @@ its own faces, a misplaced centroid corrupts the objective that picks the four
 corners in the first place. Separating them says where the next training budget
 belongs.
 
+![Which half of the input hurts](figures/noise-split.svg)
+
 Same σ on whichever half is being blamed, the other half exact, seed fixed, width
 12 (`--noise-target vertices|centroids|both`):
 
