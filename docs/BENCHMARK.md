@@ -132,5 +132,7 @@ Also list: every asset where we lost, and why (one sentence each).
   fans terminate a strip; they are already penalised in the topology pillar.
 - **UV coverage is a 64×64 probe**, so a few thin UV slivers can be missed. It is
   a budget check, not a UV-unwrapper grading tool.
-- **ASCII PLY and OBJ only.** Convert GLB with Blender or `gltf-transform` first;
-  converter command lines belong in the corpus manifest, not in a claim.
+- **OBJ, ASCII PLY and GLB.** GLB is read directly (`openquads.gltf`), since glTF
+  cannot carry quads: a quad mesh arrives as triangle pairs and is scored as one.
+  Draco-compressed files are still a conversion job, and converter command lines
+  belong in the corpus manifest, not in a claim.

@@ -4,9 +4,10 @@ Everything downstream (metrics, loops, UV checks) works on :class:`Mesh`, so the
 measurement layer has no third-party dependencies: a reviewer can read the whole
 path from file bytes to scorecard without trusting a black box.
 
-Deliberately unsupported: GLB/GLTF, Draco. Those are converter
-problems, not measurement problems; see docs/BENCHMARK.md for the accepted
-input formats and the converter command lines.
+glTF/GLB is read by :mod:`openquads.gltf` — not because a converter could not do
+it, but because the comparison corpus (docs/ARENA-BASELINE.md) ships nothing else,
+and a number measured after a conversion is a number about the converter.
+Deliberately unsupported: Draco compression and everything with a material in it.
 """
 
 from __future__ import annotations
@@ -246,13 +247,17 @@ def read_ply(path: str | Path) -> Mesh:
 
 
 def read_mesh(path: str | Path) -> Mesh:
-    """Dispatch on extension. OBJ and ASCII PLY are the supported inputs."""
+    """Dispatch on extension. OBJ, PLY and GLB are the supported inputs."""
     suffix = Path(path).suffix.lower()
     if suffix == ".obj":
         return read_obj(path)
     if suffix == ".ply":
         return read_ply(path)
-    raise ValueError(f"{path}: unsupported extension {suffix!r} (supported: .obj, .ply)")
+    if suffix == ".glb":
+        from .gltf import read_glb
+
+        return read_glb(path)
+    raise ValueError(f"{path}: unsupported extension {suffix!r} (supported: .obj, .ply, .glb)")
 
 
 # -- writer ----------------------------------------------------------------

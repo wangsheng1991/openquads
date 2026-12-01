@@ -68,8 +68,8 @@ def test_mesh_validates_indices():
 
 
 def test_unsupported_extension_is_rejected(tmp_path):
-    target = tmp_path / "thing.glb"
-    target.write_bytes(b"glTF")
+    target = tmp_path / "thing.stl"
+    target.write_bytes(b"solid")
     with pytest.raises(ValueError, match="unsupported extension"):
         read_mesh(target)
 

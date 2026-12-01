@@ -27,7 +27,10 @@ is loaded from a network, so `docs/viewer.html` works opened straight from disk.
   a geometric objective, ~3 s per 2,000 faces on one core.
 - **Measures what the vendors don't.** Four pillars — topology, geometry,
   editability, texture — scored per asset, with the losses left in the table. The
-  composite is never published without its pillars beside it.
+  composite is never published without its pillars beside it. That includes the
+  files themselves: [the arena baseline](docs/ARENA-BASELINE.md) reads 30 public
+  downloads, and the same three prompts come back as **11,028 to 2,762,652
+  triangles**, with up to 2,952 non-manifold edges in one model's three files.
 - **Zero runtime dependencies.** Stdlib only, `pip install -e .`, the whole suite
   runs in about a second, CI on Python 3.10–3.13. The report generator, the figures and the
   renderer are all in this repository.
