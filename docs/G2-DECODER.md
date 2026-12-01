@@ -12,10 +12,12 @@ not — this is what QuadLink (arXiv 2605.16813) conditions on, and what our
 `thin-shell` and `close-parts` categories are built to break.
 
 This document is the gate record for roadmap steps 2a, 2b and 2c, plus the
-2,000-face tier. Every number below is printed by one command on this repository
-(`scripts/train_linker.py --baseline-only --ablate --scale`), on a held-out corpus
-(train seed 0, evaluate seed 1): 48 assets, 6–12 faces and 8–24 points each, 404
-faces in total. Nothing here is transcribed from a notebook.
+2,000-face tier and the learned arm. Every number below comes from
+`scripts/train_linker.py` in this repository — the geometric tables from
+`--baseline-only --ablate --scale`, the learned ones from the GPU commands at the
+end — on a held-out corpus (train seed 0, evaluate seed 1 unless stated): 48
+assets of 4–32 faces, whose parameters are sampled so no two are copies. Nothing
+here is transcribed from a notebook.
 
 ## The rig
 
@@ -48,19 +50,20 @@ They are a stress rig, not a quality benchmark. Real assets arrive in G3; see
 
 ## Measured (held-out, 48 assets, exact face-set match)
 
-Cells are `face recall · assets whole · acceptance`.
+Cells are `face recall · assets whole · acceptance`. Assets vary: every generator
+samples its parameters, so these 48 are 48 different meshes.
 
 | condition | four nearest points | centroid solver |
 | --- | --- | --- |
-| clean | 0.663 · 0.67 · 0.93 | **1.000 · 1.00 · 1.00** |
-| noise σ=0.005 | 0.584 · 0.50 · 0.88 | **1.000 · 1.00 · 1.00** |
-| noise σ=0.02 | 0.564 · 0.50 · 0.88 | **0.980 · 0.83 · 1.00** |
-| 4 decoy points | 0.307 · 0.00 · 0.88 | **0.960 · 0.83 · 0.99** |
-| σ=0.01 + 4 decoys | 0.250 · 0.00 · 0.89 | **0.691 · 0.17 · 0.99** |
+| clean | 0.618 · 0.67 · 0.93 | **1.000 · 1.00 · 1.00** |
+| noise σ=0.005 | 0.555 · 0.50 · 0.87 | **0.998 · 0.98 · 1.00** |
+| noise σ=0.02 | 0.429 · 0.33 · 0.86 | **0.876 · 0.71 · 0.99** |
+| 4 decoy points | 0.359 · 0.00 · 0.89 | **0.975 · 0.83 · 0.99** |
+| σ=0.01 + 4 decoys | 0.323 · 0.00 · 0.87 | **0.746 · 0.04 · 0.99** |
 
 Per category, clean, solver: 1.000 recall and 1.00 exact in all six.
 Per category, clean, nearest: 1.000 in `flat`, `closed-box`, `curved-tube` and
-`thin-rod`; **0.000 in `thin-shell`** and **0.250 in `close-parts`** — the two
+`thin-rod`; **0.000 in `thin-shell`** and **0.333 in `close-parts`** — the two
 failures the rig was built to produce, and the two it produces.
 
 That is the whole argument for centroids in one table: proximity alone is perfect
@@ -92,27 +95,26 @@ Two scale findings worth carrying forward:
 | step | threshold | measured | verdict |
 | --- | --- | --- | --- |
 | 2a. clean anchors | ≥ 98% faces recovered on unseen assets | 100.0% (48/48 assets exact) | **pass** |
-| 2b. perturbed anchors | thin-shell ≥ 90% while the mean stays high | 100.0% at σ ≤ 0.005; 87.5% at σ = 0.02 | **pass at σ ≤ 0.005, fail at σ = 0.02** |
-| 2c. anchor ablation | centroid coordinates must earn their keep | proximity alone: 0.000 on the fold, 0.250 on close parts; the centroid's mean or plane alone: 1.000 | **pass** |
+| 2b. perturbed anchors | thin-shell ≥ 90% while the mean stays high | 0.993 at σ = 0.005; 0.632 at σ = 0.02 | **pass at σ ≤ 0.005, fail at σ = 0.02** |
+| 2c. anchor ablation | centroid coordinates must earn their keep | proximity alone: 0.000 on the fold, 0.55 on close parts; the centroid's mean or plane alone: 1.000 | **pass** |
 | 2a′. 2,000 faces | the roadmap's exit scale | 1.000 on a 2,025-face grid and a 1,922-face double sheet | **pass** |
 
-2b's honest reading: the fold survives positional noise up to σ = 0.005 (0.5% of a
-cell) exactly, drops to 0.875 recall at σ = 0.02 and to 0.125 at σ = 0.05, where
-the two sheets are less than a noise sigma apart and the constraint stops meaning
-anything. Decoys and noise together are the worse defect: 0.691 recall, 17% of
-assets whole, because a jittered duplicate beats the true corner into the
-eight-candidate shortlist. Those two are the open failures in this gate.
+2b's honest reading: the shells now vary from 0.5% to 2% of a cell apart, so at
+σ = 0.02 a sheet can be closer than the noise and the fold collapses to 0.632.
+Decoys and noise together are the other open defect — 0.746 recall, 4% of assets
+whole — because a jittered duplicate beats the true corner into the eight-candidate
+shortlist. Both are recorded as failures, not rounded away.
 
 ### Ablations (clean, solver)
 
 | removed term | face recall | assets whole | `flat` | `thin-shell` | `close-parts` |
 | --- | --- | --- | --- | --- | --- |
 | none (full) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
-| `W_MEAN` (centroid = mean of corners) | 0.980 | 0.83 | 1.00 | 1.00 | **0.92** |
+| `W_MEAN` (centroid = mean of corners) | 0.986 | 0.83 | 1.00 | 1.00 | **0.92** |
 | `W_SPREAD` (equidistant corners) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
 | `W_NORMAL` (normal agreement) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
 | `W_PLANE` (out-of-plane offset) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
-| `W_DIST` (prefer nearer corners) | 1.000 | 1.00 | 1.00 | 1.00 | 1.00 |
+| `W_DIST` (prefer nearer corners) | 0.995 | 0.96 | **0.97** | 1.00 | 1.00 |
 | normal filter on the shortlist → distance-only | 0.980 | 0.83 | 1.00 | 1.00 | 0.92, 0 whole |
 
 And the single-term runs, which are the interesting ones:
@@ -121,93 +123,104 @@ And the single-term runs, which are the interesting ones:
 | --- | --- | --- | --- | --- |
 | `W_MEAN` alone | **1.000** | 1.00 | 1.00 | 1.00 |
 | `W_PLANE` alone | **1.000** | 1.00 | 1.00 | 1.00 |
-| `W_SPREAD` alone | 0.854 | 0.56 | 1.00 | 0.92 |
-| `W_NORMAL` alone | 0.723 | 1.00 | **0.00** | 0.50 |
-| `W_DIST` alone | 0.723 | 1.00 | **0.00** | 0.50 |
+| `W_SPREAD` alone | 0.940 | 0.70 | 1.00 | 0.92 |
+| `W_NORMAL` alone | 0.655 | 1.00 | **0.00** | 0.55 |
+| `W_DIST` alone | 0.655 | 1.00 | **0.00** | 0.55 |
 
 Three conclusions:
 
 1. **Either centroid constraint alone recovers the whole rig; proximity and normal
-   agreement alone reproduce the baseline's exact failure.** `W_MEAN` (the centroid
-   is the mean of its corners) or `W_PLANE` (its corners lie in the centroid's
-   plane) each reach 1.000. `W_DIST` and `W_NORMAL` alone each collapse to 0.723,
-   with the fold at **0.00** and close-parts at 0.50 — the same signature as
-   `nearest`, which is the sharpest form of the 2c argument: the information that
-   solves this is in where the centroid sits relative to *its own* corners, not in
-   how close they are or which way they face.
+   agreement alone reproduce the baseline's exact failure.** `W_MEAN` or `W_PLANE`
+   each reach 1.000. `W_DIST` and `W_NORMAL` alone each collapse to 0.655, with the
+   fold at **0.00** and close-parts at 0.55 — the same signature as `nearest`,
+   which is the sharpest form of the 2c argument: the information that solves this
+   is in where the centroid sits relative to *its own* corners, not in how close
+   they are or which way they face.
 2. **The two constraints are not redundant in practice.** Dropping `W_MEAN` costs
    close-parts 8% of its faces, because the small part's face and the big part's
-   face have centroids 2 cm apart; the plane term cannot tell them apart there,
+   face have centroids 1–4 cm apart; the plane term cannot tell them apart there,
    the mean can.
-3. **Distances alone mislead on a regular grid.** `W_SPREAD` alone — a plausible
-   "corners are equidistant" rule — breaks `flat` to 0.56, because a regular grid
-   is full of four-subsets that are equidistant and average to nearly the same
-   centre. It is the dense-grid variant of the same ambiguity that forced the
-   distance preference in the scale section.
+3. **The distance term exists for dense grids.** Dropping it costs `flat` 3% here
+   and 5% at 2,025 faces (see the scale section), because a regular grid is full of
+   four-subsets that average to nearly the same centre.
 
-## The learned arm, run
+## The learned arm, run — and a conclusion I had to withdraw
 
-Run on CPU: torch 2.2.2 (the last release with a macOS x86_64 wheel) on Python
-3.9.6 — not the repository's 3.10+ because no newer Intel-mac wheel exists. 40
-epochs, 4,512 candidate rows, loss 0.6813 → 0.0997, seconds per training run.
+### First, the corpus leaked
+
+The first learned arm to beat expectation did it for the wrong reason. With
+fixed-parameter generators, 192 "assets" were 32 copies of the same six meshes;
+192 assets and 200 epochs scored **1.000 on the held-out seed**, which is the
+sound of memorisation, not of a method. Every generator now samples size, aspect
+and subdivision from the rng (commit `d1c960d`), so 192 assets are 192 different
+meshes. Every number below is on that varied corpus.
+
+### Results
+
+Trained on one seed, evaluated on another, 192 assets each (two seed pairs in the
+last row). Runs on CPU and on an RTX 4090 give identical numbers, so nothing here
+is a toolchain artefact.
 
 | configuration | face recall | assets whole | `close-parts` | `thin-shell` |
 | --- | --- | --- | --- | --- |
-| distance shortlist, width 12 | 0.802 | 0.67 | 0.833 | **0.000** |
-| distance shortlist, width 8 | 0.782 | 0.67 | 0.750 | **0.000** |
-| normal-filtered shortlist, width 8 | **0.822** | 0.67 | **0.917** | **0.000** |
+| 48 assets, 40 epochs, distance w12 | 0.903 | 0.75 | — | **0.697** |
+| 192 assets, 200 epochs, distance w12 | 0.980 | 0.98 | 1.000 | 0.916 |
+| 192 assets, 200 epochs, surface w8 | **0.996** | 0.99 | 1.000 | **0.985** |
+| same, seeds 2→3 / 4→5 | 0.996 / 1.000 | 0.99 / 1.00 | 1.000 | 0.984 / 1.000 |
 | centroid solver (reference) | **1.000** | **1.00** | **1.000** | **1.000** |
 
-The learned arm matches the solver on `flat`, `closed-box`, `curved-tube` and
-`thin-rod`, improves `close-parts` when handed the normal-filtered shortlist
-(0.750 → 0.917), and is **zero on the fold in every configuration**. It does not
-beat the geometric solver anywhere, and it is 0.2 below it overall.
+### What this overturns
 
-### Why it cannot do the fold — measured, not guessed
+On the first, small corpus the learned arm scored **0.000 on the fold**, and I
+wrote here that the five pair features were algebraically blind to it and that
+the G3 face head would therefore have to be set-level. **That was wrong.** With
+three times the data and five times the epochs the same 4,609-parameter model
+learns the fold at 0.985: the margin is real, just narrow — a corner on the other
+sheet is 0.5–2% of a cell off this centroid's plane, and 48 assets at 40 epochs
+is not enough to find a margin that thin.
 
-This is the result that matters, and it is not a training-tuning failure:
+What survives:
 
-1. **The true corners are inside the shortlist.** For all eight fold centroids,
-   the truth is present in the width-12 distance shortlist. The model is not
-   missing candidates; it is scoring them wrong.
-2. **The pair features are algebraically blind there.** Averaged over the fold:
+1. **Proximity alone still fails outright** on the fold (0.000) and on close
+   parts (0.250) — that is the 2c evidence and it is unchanged.
+2. **A learned pair scorer can carry the fold** once it has data. A set-level head
+   is no longer *required* by this rig; it would have to earn its place by beating
+   the solver or by transferring to real data, and neither is shown.
+3. **The solver still needs no training at all** and still scores 1.000. On this
+   rig the learned head buys nothing the geometry does not already give. The
+   interesting comparison — learned versus geometric on *real* scans — is G3 work
+   and has not been done.
+4. **The rig is six families.** Training and evaluation both draw from the same
+   six procedural shapes, so 0.996 measures capacity on that family set, not
+   transfer. A model can learn "two parallel sheets" as a shape rather than as a
+   principle. This is the largest remaining caveat in the whole experiment.
 
-   | feature | true corners | non-corners |
-   | --- | --- | --- |
-   | `normal_cos` | +1.000 | +1.000 |
-   | `signed` | +0.000 | +0.000 |
-   | `radial` | +0.724 | +1.138 |
-   | `distance_ratio` | +0.724 | +1.138 |
+### What the tests pin
 
-   Two parallel sheets have identical normals, both lie in the centroid's tangent
-   plane, and `radial = sqrt(distance² − signed²)` collapses onto `distance` when
-   `signed ≈ 0` — so of five features, three carry the same number. A pointwise
-   scorer over this vector can only learn "nearer is better", which is the
-   `nearest` baseline, and that is exactly what it becomes: 0.000 on the fold.
-   `tests/test_topology_linkers.py::test_pair_features_cannot_see_the_fold` pins
-   this so a later feature change cannot break it silently.
-
-**The discriminator is a property of the four-point set** — its mean against the
-centroid, its spread — and a product of independent per-pair scores cannot
-represent it. That is the design consequence for G3: the face head must be
-set-level (permutation-invariant over the chosen four, or propose → check the
-centroid → re-propose), not a pair classifier. This is also the strongest
-evidence yet that requirement 2c is about *structure*, not about a learned model.
+`test_fold_margin_is_narrow_but_real` asserts that the other sheet's offset is
+larger than this sheet's and smaller than 5% of a cell edge — the measurement
+behind "narrow but real". `test_proximity_alone_still_fails_on_a_thin_shell`
+keeps the baseline honest, and `test_solver_recovers_a_dense_grid` keeps the
+2,000-face ambiguity from coming back.
 
 ## What is not verified
-- **Normals are exact.** Every number above assumes clean per-point normals.
-  Real generators give noisy ones, and the normal filter is load-bearing on
+
+- **The rig is six families.** Training and evaluation both draw from the same six
+  procedural shapes, so 0.996 measures capacity on that family set, not transfer.
+  A model can learn "two parallel sheets" as a shape rather than as a principle.
+  This is the largest caveat in the experiment.
+- **Normals are exact.** Every number assumes clean per-point normals. Real
+  generators give noisy ones, and the normal filter is load-bearing on
   `close-parts`; expect 2b to get worse before G3.
-- **The learned arm ran on CPU with an old torch.** 2.2.2 on Python 3.9 is the
-  only wheel that exists for Intel macOS; the numbered results are real, but the
-  modern toolchain (and any GPU path) is untested here. CI still runs the
-  baseline arms only, with a grep that pins the 1.000 figure.
 - **Faces are assumed to be quads.** Triangles, n-gons and poles are not in the
   rig, and a 5-valence vertex is only represented as corners of four quads.
 - **No real scan or artist asset has been through this pipeline.** The rig is
   synthetic by construction, for the licensing reasons in `COMPLIANCE.md`.
 - **One asset class at a time.** Every 2,000-face measurement is a single
   procedural primitive, not a scene with many parts.
+- **The learned arm has run on two toolchains only.** torch 2.6.0+cu124 on an
+  RTX 4090 (Linux) and torch 2.2.2 on CPU (macOS x86_64) give identical numbers.
+  The CI still runs the baseline arms only, with a grep that pins the 1.000 figure.
 
 ## Reproduce
 
@@ -218,8 +231,10 @@ python scripts/train_linker.py --baseline-only                  # the main table
 python scripts/train_linker.py --baseline-only --sigma 0.02
 python scripts/train_linker.py --baseline-only --spurious 4
 python scripts/train_linker.py --epochs 40                       # the learned arm, needs torch
-python scripts/train_linker.py --epochs 40 --width 8 --surface-shortlist
-python scripts/train_linker.py --epochs 40 --model-out linker.pt
+python scripts/train_linker.py --per-category 32 --epochs 200 --device cuda \
+    --width 8 --surface-shortlist                               # the 0.996 row, on a GPU
+python scripts/train_linker.py --per-category 32 --epochs 200 --device cuda \
+    --width 8 --surface-shortlist --train-seed 4 --test-seed 5
 python -m pytest                                                # 71 tests, no GPU, ~1 s
 ```
 

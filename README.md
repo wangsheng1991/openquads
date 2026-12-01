@@ -21,7 +21,7 @@ from image to editable asset, with the numbers attached.
 | | commercial image-to-3D (e.g. Tripo P2.0) | OpenQuads today |
 | --- | --- | --- |
 | native quad output | yes, up to 25,000 quads | **not yet** — decoder gate G2 passed from *given* anchors, generator not wired |
-| face decoder | 25,000-quad output, vendored | 1.000 face recall from given anchors; learned head still loses to geometry |
+| face decoder | 25,000-quad output, vendored | 1.000 face recall from given anchors, learned head 0.996 — a tie, not a win |
 | face-budget conditioning | yes | planned (G3) |
 | editable master file | vendor-dependent export | OBJ master + GLB preview, by design |
 | published repair-time benchmark | no | **yes** — this repository |
@@ -100,10 +100,10 @@ exact face-set matching:
 
 | condition | four nearest points | centroid solver |
 | --- | --- | --- |
-| clean anchors | 0.663 recall · 67% of assets whole | **1.000 · 100%** |
-| 2% positional noise | 0.564 · 50% | **0.980 · 83%** |
-| 4 decoy points | 0.307 · 0% | **0.960 · 83%** |
-| noise + decoys | 0.250 · 0% | 0.691 · 17% *(the open failure)* |
+| clean anchors | 0.618 recall · 67% of assets whole | **1.000 · 100%** |
+| 2% positional noise | 0.429 · 33% | **0.876 · 71%** |
+| 4 decoy points | 0.359 · 0% | **0.975 · 83%** |
+| noise + decoys | 0.323 · 0% | 0.746 · 4% *(the open failure)* |
 | two sheets, 1,922 faces | 0.000 · 0% | **1.000 · 100%** |
 
 Proximity is perfect on flat, boxed, tubular and rod-like assets and **zero on a
@@ -111,8 +111,13 @@ folded thin shell** — which is the entire argument for centroid conditioning. 
 2,000 faces the solver recovers both the dense grid and the fold whole, on one CPU
 core in about three seconds per asset.
 
-Design, ablations, thresholds and what is deliberately unverified:
-[docs/G2-DECODER.md](docs/G2-DECODER.md).
+A 4,609-parameter learned head over pair features reaches 0.996 on 3× the assets
+and 5× the epochs (RTX 4090) — level with the solver, not ahead of it. Two claims
+in this document were withdrawn after measurement rather than kept: a corpus of
+repeated meshes let the learned head "win" at 1.000, and a conclusion about which
+features are learnable turned out to be a statement about undertraining. Both are
+written up, because a benchmark that only publishes the results that survived is
+worth nothing: [docs/G2-DECODER.md](docs/G2-DECODER.md).
 
 The harness never calls a vendor API itself — you export the baseline once, under
 whatever licence you have, and the comparison is reproducible from files. Why
@@ -139,12 +144,10 @@ Being explicit, because a benchmark project that hides its gaps is worthless:
 - **No generation pipeline in this repository.** The image → geometry → quad
   layout → texture chain is specified in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
   and runs on upstream projects that need a CUDA GPU; nothing here fakes it.
-- **No trained model that beats geometry.** The learned arm now runs (torch
-  2.2.2, CPU): 0.822 face recall against the geometric solver's 1.000, and 0.000
-  on the folded thin shell, because five per-pair features cannot express a
-  constraint about a four-point set. The measurement and the diagnosis are in
-  [docs/G2-DECODER.md](docs/G2-DECODER.md); a set-level face head is the next
-  experiment.
+- **No trained model that beats geometry.** The learned head reaches 0.996 against
+  the solver's 1.000 on 192 varied assets, and both are trained and tested on the
+  same six procedural families — so it measures capacity, not transfer. Real scans
+  are G3 work; the numbers are in [docs/G2-DECODER.md](docs/G2-DECODER.md).
 - **No published comparison numbers.** The table above is the *shape* of a
   report; real rows require baseline exports on the same corpus.
 

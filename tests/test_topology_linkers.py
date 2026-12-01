@@ -92,33 +92,28 @@ def test_proximity_alone_still_fails_on_a_thin_shell():
     assert {frozenset(c) for c in linkers.solver(anchors)} == truth
 
 
-def test_pair_features_cannot_see_the_fold():
-    # Why this test exists: the learned arm scores 0.000 on thin shells in every
-    # configuration, and this is the reason — the pair features are algebraically
-    # blind there. On two parallel sheets the vertex normals agree with the centroid
-    # normal on both sides, the out-of-plane offset is ~0 either way, and `radial`
-    # collapses onto `distance_ratio` because the offset it subtracts is ~0. What
-    # separates the sheets is a property of the four-point set (its mean, its
-    # spread), not of any (centroid, point) pair.
-    anchors = extract(synth.thin_shell(gap=0.01))
-    names = FEATURE_NAMES
+def test_fold_margin_is_narrow_but_real():
+    # The fold is separable in the pair features, but by a small margin: a corner on
+    # the other sheet sits `gap` off this centroid's plane, and `gap` is a couple of
+    # percent of a cell edge. That margin is why 48 assets and 40 epochs were not
+    # enough to learn it (0.697) while 192 assets and 200 epochs were (0.985), and
+    # why proximity alone still fails outright.
+    mesh = synth.thin_shell(gap=0.01, rows=2, cols=2, offset=0.25)
+    anchors = extract(mesh)
+    cell = 0.5
     for ci, face in enumerate(anchors.truth):
         neighbours = shortlist(anchors, ci, 12)
-        corners = {index for index, _ in neighbours if index in set(face)}
-        others = {index for index, _ in neighbours} - corners
-        assert corners, "the true corners must be inside the shortlist"
-        for corner in corners:
-            row = pair_features(anchors, ci, corner, neighbours)
-            assert abs(row[names.index("signed")]) < 0.05
-            assert row[names.index("normal_cos")] > 0.99
-            # radial and distance are the same number up to the ~0 offset.
-            assert abs(row[names.index("radial")] - row[names.index("distance_ratio")]) < 0.05
-        # and at least one non-corner looks exactly as good on those two features
-        assert any(
-            abs(pair_features(anchors, ci, other, neighbours)[names.index("signed")]) < 0.05
-            and pair_features(anchors, ci, other, neighbours)[names.index("normal_cos")] > 0.99
-            for other in others
-        )
+        own = [index for index, _ in neighbours if index in set(face)]
+        other = [
+            index
+            for index, _ in neighbours
+            if abs(anchors.points[index][2] - anchors.points[own[0]][2]) > 0.001
+        ]
+        assert own and other
+        own_offset = max(abs(pair_features(anchors, ci, i, neighbours)[3]) for i in own)
+        other_offset = min(abs(pair_features(anchors, ci, i, neighbours)[3]) for i in other)
+        assert own_offset < other_offset, "the sheet the centroid belongs to is the in-plane one"
+        assert 0.0 < other_offset < 0.05 * cell, "the margin is real but a few percent of a cell"
 
 
 def test_solver_handles_centroids_with_fewer_candidates_than_corners():

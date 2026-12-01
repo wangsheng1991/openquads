@@ -36,14 +36,16 @@ Given *correct* anchors (vertices + face centroids), recover the faces.
 | step | what it proves | fails if | status |
 | --- | --- | --- | --- |
 | 2a. clean anchors | the representation is learnable at all | < 98% faces recovered on unseen assets | **passed** — 1.000 recall, 48/48 assets exact |
-| 2b. perturbed anchors, hard negatives | it survives the errors a generator will make | thin-shell accuracy collapses below 90% while the mean stays high | **passed at σ ≤ 0.005** (1.000); 0.875 at σ = 0.02; noise + decoys together 0.691, still open |
+| 2b. perturbed anchors, hard negatives | it survives the errors a generator will make | thin-shell accuracy collapses below 90% while the mean stays high | **passed at σ ≤ 0.005** (0.993); 0.632 at σ = 0.02; noise + decoys together 0.746, still open |
 | 2c. anchor ablation | whether centroids earn their keep | centroid coordinates make no difference — then the extra prediction stage is unjustified | **passed** — the centroid's mean or plane alone recovers 1.000 of the rig, while distance or normal agreement alone reproduces the baseline's 0.00 on the fold |
 
 Numbers, ablations and the list of what is unverified: [G2-DECODER.md](G2-DECODER.md).
 The gate was passed by the geometric arms (surface-aware shortlist + centroid
-subset solver). The learned arm has now run on CPU: 0.822 face recall against the
-solver's 1.000, and 0.000 on the fold because the per-pair features are blind
-there — so the face head for G3 must be set-level, not a pair classifier.
+subset solver). The learned head reaches 0.996 on 192 varied assets and an RTX
+4090 — level with the solver, on the same six procedural families, so it shows
+capacity rather than transfer. Two earlier claims (a 1.000 from a corpus of
+repeated meshes, and a set-level-head requirement) were withdrawn after
+measurement; both withdrawals are in the document.
 
 **Exit test:** at 2,000 faces, on unseen assets, "QuadriFlow anchors + learned
 linker" beats QuadriFlow's own layout on the three edit probes by a margin an
