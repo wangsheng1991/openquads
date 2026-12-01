@@ -36,6 +36,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--train-seed", type=int, default=0)
     parser.add_argument("--test-seed", type=int, default=1)
     parser.add_argument("--width", type=int, default=12, help="shortlist width for the learned arm")
+    parser.add_argument("--device", default="cpu", help="torch device for the learned arm, e.g. cuda")
     parser.add_argument("--sigma", type=float, default=0.0, help="anchor position noise")
     parser.add_argument("--spurious", type=int, default=0, help="extra decoy points per asset")
     parser.add_argument("--out", type=Path, default=None, help="write the markdown report here")
@@ -156,14 +157,18 @@ def main(argv: list[str] | None = None) -> int:
     if not args.baseline_only:
         from openquads.topology import torch_linker
 
-        model, training = torch_linker.train(examples, epochs=args.epochs, lr=args.lr, seed=args.train_seed)
+        model, training = torch_linker.train(
+            examples, epochs=args.epochs, lr=args.lr, seed=args.train_seed, device=args.device
+        )
         print(
             f"trained {training.parameters} parameters for {training.epochs} epochs: "
             f"loss {training.loss_first} → {training.loss_last}"
         )
         learned = harness.evaluate(
             test_assets,
-            torch_linker.linker(model, width=args.width, surface=args.surface_shortlist),
+            torch_linker.linker(
+                model, width=args.width, surface=args.surface_shortlist, device=args.device
+            ),
             sigma=args.sigma,
             spurious=args.spurious,
         )
