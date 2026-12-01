@@ -80,25 +80,44 @@ def test_viewer_bakes_one_self_contained_page(tmp_path):
     assert make_viewer.main(["--out", str(out)]) == 0
     html = out.read_text()
     assert html.startswith("<!doctype html>")
-    assert "__DATA__" not in html and "__ANCHORS__" not in html, "template placeholders left unfilled"
+    for token in ("__DATA__", "__CASES__", "__TIE__", "__ZERO__", "__LOSE__"):
+        assert token not in html, f"template placeholder {token} left unfilled"
     assert "://" not in html, "the page must not load anything from a network"
+    assert len(html) < 3_000_000, "one page, not a bundle"
     for label in ["four nearest points", "centroid solver", "anchors (input)", "ground truth"]:
         assert label in html
 
 
-def test_viewer_panels_reproduce_the_decoder_gap():
-    payload = make_viewer._payload()
-    assert [p["label"] for p in payload["panels"]] == ["four nearest points", "centroid solver"]
-    near, solved = payload["panels"]
-    # Proximity fails on the fold and leaves far more open edges than the truth owns.
-    assert near["recall"] == 0.0
-    assert near["openEdges"] > payload["stats"]["truthOpenEdges"]
-    # The centroid solver recovers every face and adds no boundary the truth lacks.
-    assert solved["recall"] == 1.0
-    assert solved["openEdges"] == payload["stats"]["truthOpenEdges"]
-    assert near["faceCount"] == solved["faceCount"] == payload["stats"]["faces"]
-    assert payload["stats"]["anchors"] > 0
-    # Recall is the claim and it must not drift; the open-edge count of a mesh that
-    # matched no face is derived from arbitrary tie-breaks, so it is not quoted.
-    readme = (_ROOT / "README.md").read_text()
-    assert "recovers **no face at all**" in readme
+def test_viewer_keeps_the_cases_proximity_wins(tmp_path):
+    """The easy families stay in: a suite of only the failures is an advertisement."""
+    cases = {case["label"]: case for case in make_viewer._payload()["cases"]}
+    for label in ["flat 10×10", "closed box", "curved tube ×40", "thin rod 6:1"]:
+        assert cases[label]["nearest"] == 1.0, label
+        assert cases[label]["solved"] == 1.0, label
+
+
+def test_viewer_shows_the_fold_at_two_densities():
+    cases = {case["label"]: case for case in make_viewer._payload()["cases"]}
+    small = cases["thin shell 10×10"]
+    large = cases["two sheets 31×31 · 1,922 faces"]
+    for case in (small, large):
+        assert case["nearest"] == 0.0, case["label"]
+        assert case["solved"] == 1.0, case["label"]
+    assert large["faces"] > 1_500, "the scale case has to be at production density"
+
+
+def test_viewer_publishes_the_noise_ladder_it_loses():
+    cases = {case["label"]: case for case in make_viewer._payload()["cases"]}
+    ladder = [cases[f"thin shell · noise {pct}% of a cell"]["solved"] for pct in (5, 10, 20)]
+    assert ladder[0] > ladder[1] > ladder[2], f"the ladder must degrade: {ladder}"
+    assert ladder[-1] < 0.25, f"the deep end must actually fail: {ladder[-1]}"
+    # Every case carries both arms, and a solver that recovers everything adds no
+    # boundary the ground truth does not already have.
+    for case in cases.values():
+        assert case["verdict"]
+        assert [panel["label"] for panel in case["panels"]] == [
+            "four nearest points",
+            "centroid solver",
+        ]
+        if case["solved"] == 1.0:
+            assert case["panels"][1]["openEdges"] == case["truthOpenEdges"], case["label"]

@@ -4,17 +4,18 @@
     python scripts/make_viewer.py
 
 One self-contained file — no CDN, no build step, no fetch — so it works opened
-from disk and on GitHub Pages alike. The data is the same thin shell the decoder
-experiment uses: the ground truth, the anchors it is handed, what proximity
-builds, and what the centroid solver builds.
+from disk and on GitHub Pages alike. Every case is a quad mesh from this
+repository's own synthetic corpus, stripped of its faces and handed back as the
+anchor points the decoder receives. The two panels then show what each arm makes
+of the same points, on one shared camera.
 
-The page puts the two arms side by side on one shared camera: drag either panel
-and both rotate together, so the difference you see is the geometry, never a
-different viewpoint. The anchors and the ground truth are overlays you can switch
-on top of both.
+The cases are chosen to include the ones that go badly, for us: four families
+where proximity is already perfect, two where it collapses, the same fold at
+production density, and the two conditions the solver still loses on. A viewer
+that only carried the wins would be an advertisement.
 
-It is a viewer, not a claim: the recall numbers printed in the page come from the
-same code that produces them in the docs, at bake time.
+It is a viewer, not a claim: every recall number in the page is computed here, at
+bake time, by the same code that produces the tables in the docs.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
+from functools import cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -46,18 +49,26 @@ PAGE = """<!doctype html>
   body { margin: 0; background: var(--paper); color: var(--ink); }
   header { padding: 28px 32px 0; }
   h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
-  p.lead { margin: 0; color: var(--muted); font-size: 14px; max-width: 74ch; line-height: 1.5; }
+  p.lead { margin: 0; color: var(--muted); font-size: 14px; max-width: 78ch; line-height: 1.5; }
   p.lead b { color: var(--ink); }
-  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 18px 32px 14px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 18px 32px 4px; }
+  .bar.second { padding-top: 10px; }
   button {
     font: inherit; font-size: 13px; cursor: pointer; border-radius: 999px;
     border: 1px solid var(--line); background: #f6f8fa; color: var(--ink);
-    padding: 7px 14px; transition: background .15s, border-color .15s;
+    padding: 6px 13px; transition: background .15s, border-color .15s;
   }
   button:hover { background: #eef1f4; }
   button[aria-pressed="true"] { background: #ddf4ff; border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 0 32px 10px; }
-  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  button.on { background: #ddf4ff; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .case { font-variant-numeric: tabular-nums; }
+  .case .verdict { color: var(--muted); font-weight: 400; }
+  .case.bad .verdict { color: var(--bad); font-weight: 600; }
+  .case.good .verdict { color: var(--good); font-weight: 600; }
+  .note { padding: 6px 32px 0; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 92ch; }
+  .note b { color: var(--ink); }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 14px 32px 10px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
   figure { margin: 0; }
   figcaption { padding: 0 2px 8px; font-size: 13px; line-height: 1.5; }
   figcaption .name { font-weight: 600; }
@@ -67,19 +78,41 @@ PAGE = """<!doctype html>
   .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: baseline; }
   canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; background: #f6f8fa; cursor: grab; touch-action: none; }
   canvas.dragging { cursor: grabbing; }
-  footer { padding: 14px 32px 34px; color: var(--muted); font-size: 12px; }
+  section.table { padding: 10px 32px 0; }
+  table { border-collapse: collapse; font-size: 13px; width: 100%; max-width: 980px; font-variant-numeric: tabular-nums; }
+  caption { text-align: left; color: var(--muted); font-size: 12px; padding: 10px 0 8px; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-weight: 600; color: var(--muted); font-size: 12px; }
+  tbody tr:hover { background: #f6f8fa; }
+  td.verdict, th.verdict { text-align: left; }
+  td.zero { color: var(--bad); font-weight: 600; }
+  td.full { color: var(--good); }
+  footer { padding: 18px 32px 34px; color: var(--muted); font-size: 12px; }
   code { background: #f6f8fa; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 12px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Orbit the evidence</h1>
-  <p class="lead">One quad mesh, stripped of its faces, handed back as <b>__ANCHORS__ points</b> —
-  one per corner, one per face centroid. Each panel below gets the same points and has to find
-  its own faces again. Drag either panel: both share a camera, so nothing but the geometry differs.</p>
+  <p class="lead">Of the <b>__CASES__ cases</b> on this page — all of them from this repository's
+  own synthetic corpus — <b>__TIE__</b> are ones where proximity already wins, and they stay in,
+  because a method that failed them would be broken; <b>__ZERO__</b> are ones where it recovers
+  nothing at all; and <b>__LOSE__</b> of them are a noise ladder where the solver loses too. Each
+  mesh is stripped of its faces and handed back as points — one per corner, one per face centroid.
+  Same points, same camera, two notions of what "those four" means.</p>
 </header>
-<div class="bar" id="bar"></div>
+<div class="bar" id="cases"></div>
+<p class="note" id="note"></p>
+<div class="bar second" id="overlays"></div>
 <main id="panels"></main>
+<section class="table">
+  <table id="summary">
+    <caption>Every case, as baked. Recall is exact face-set match; seconds are one CPU core.</caption>
+    <thead><tr><th>case</th><th>faces</th><th>four nearest points</th><th>centroid solver</th><th class="verdict">verdict</th><th>solver time</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
 <footer>
   Baked by <code>scripts/make_viewer.py</code> from this repository's own synthetic corpus —
   no third-party asset, no model weights, nothing loaded from a network.
@@ -89,6 +122,7 @@ const DATA = __DATA__;
 const CAMERA = { yaw: -0.28, pitch: 0.95, zoom: 1 };
 const state = { ...CAMERA, dragging: false, x: 0, y: 0 };
 const overlays = new Set();
+let current = 0;
 
 function rot(p) {
   const ca = Math.cos(state.yaw), sa = Math.sin(state.yaw);
@@ -104,28 +138,26 @@ function shade(hex, intensity, ambient) {
   return `rgb(${Math.round(r * lift)},${Math.round(g * lift)},${Math.round(b * lift)})`;
 }
 
-// One camera for both panels: bounds are the union of every panel and overlay.
-function camera() {
+const light = [-0.35, -0.55, 0.75], ll = Math.hypot(...light);
+const L = light.map(c => c / ll);
+
+// One camera for both panels of the current case: bounds cover both meshes and
+// the overlays, so the two arms are always drawn at the same scale and angle.
+function camera(kase) {
   const all = [];
-  for (const p of DATA.panels) for (const v of p.vertices) all.push(rot(v));
-  for (const o of DATA.overlays) {
-    const verts = o.vertices || o.points || [];
-    for (const v of verts) all.push(rot(v));
-  }
+  for (const p of kase.panels) for (const v of p.vertices) all.push(rot(v));
+  for (const v of kase.anchors) all.push(rot(v));
   const xs = all.map(p => p[0]), zs = all.map(p => p[2]);
   const lo = [Math.min(...xs), Math.min(...zs)], hi = [Math.max(...xs), Math.max(...zs)];
   const span = Math.max(hi[0] - lo[0], hi[1] - lo[1]) || 1;
   return { lo, hi, span };
 }
 
-const light = [-0.35, -0.55, 0.75], ll = Math.hypot(...light);
-const L = light.map(c => c / ll);
-
-function draw(canvas, panel) {
+function draw(canvas, kase, panel) {
   const w = canvas.width, h = canvas.height;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
-  const cam = camera();
+  const cam = camera(kase);
   const scale = (Math.min(w, h) * 0.86 / cam.span) * state.zoom;
   const cx = w / 2 - ((cam.lo[0] + cam.hi[0]) / 2) * scale;
   const cy = h / 2 + ((cam.lo[1] + cam.hi[1]) / 2) * scale;
@@ -140,7 +172,7 @@ function draw(canvas, panel) {
     const len = Math.hypot(...n) || 1; n = n.map(k => k / len);
     const nv = rot(n);
     const intensity = Math.abs(nv[0]*L[0] + nv[1]*L[1] + nv[2]*L[2]);
-    return { pts, depth, fill: shade(panel.colour, intensity, panel.ambient ?? 0.38) };
+    return { pts, depth, fill: shade(panel.colour, intensity, panel.ambient ?? 0.4) };
   }).sort((p, q) => q.depth - p.depth);
 
   for (const face of faces) {
@@ -155,7 +187,7 @@ function draw(canvas, panel) {
 
   if (panel.boundary && panel.boundary.length) {
     ctx.strokeStyle = '#d1242f';
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
     for (const [a, b] of panel.boundary) {
       const pa = project(panel.vertices[a]), pb = project(panel.vertices[b]);
@@ -163,45 +195,36 @@ function draw(canvas, panel) {
     }
   }
 
-  for (const o of DATA.overlays) {
-    if (!overlays.has(o.id)) continue;
-    if (o.points) {
-      ctx.fillStyle = o.colour;
-      for (const p of o.points) {
-        const q = project(p);
-        ctx.beginPath(); ctx.arc(q[0], q[1], o.radius || 2.4, 0, Math.PI * 2); ctx.fill();
-      }
-    } else {
-      ctx.strokeStyle = o.colour;
-      ctx.lineWidth = 1.6;
-      for (const f of o.faces) {
-        const pts = f.map(i => project(o.vertices[i]));
-        ctx.beginPath();
-        ctx.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-        ctx.closePath(); ctx.stroke();
-      }
+  if (overlays.has('anchors')) {
+    ctx.fillStyle = '#0969da';
+    for (const p of kase.anchors) {
+      const q = project(p);
+      ctx.beginPath(); ctx.arc(q[0], q[1], 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  if (overlays.has('truth')) {
+    ctx.strokeStyle = '#57606a';
+    ctx.lineWidth = 1.4;
+    for (const f of kase.truth.faces) {
+      const pts = f.map(i => project(kase.truth.vertices[i]));
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath(); ctx.stroke();
     }
   }
 }
 
 const canvases = [];
 const panels = document.getElementById('panels');
-for (const panel of DATA.panels) {
+for (let index = 0; index < 2; index++) {
   const fig = document.createElement('figure');
   const cap = document.createElement('figcaption');
-  const extra = panel.openEdges - DATA.stats.truthOpenEdges;
-  const open = extra > 0
-    ? `<span class="open">${panel.openEdges} open edges (+${extra} vs truth)</span>`
-    : `<span class="closed">${panel.openEdges} open edges, as in the ground truth</span>`;
-  cap.innerHTML = `<span class="swatch" style="background:${panel.colour}"></span>` +
-    `<span class="name">${panel.label}</span> · ` +
-    `<span class="num">recall ${panel.recall.toFixed(3)} · ${panel.faceCount} faces · </span>${open}`;
   const canvas = document.createElement('canvas');
-  canvas.width = 720; canvas.height = 560;
+  canvas.width = 760; canvas.height = 560;
   fig.append(cap, canvas);
   panels.append(fig);
-  canvases.push({ canvas, panel });
+  canvases.push({ canvas, cap });
 
   canvas.addEventListener('pointerdown', e => {
     state.dragging = true; state.x = e.clientX; state.y = e.clientY;
@@ -229,33 +252,188 @@ for (const panel of DATA.panels) {
   }, { passive: false });
 }
 
-const bar = document.getElementById('bar');
-for (const o of DATA.overlays) {
+const caseBar = document.getElementById('cases');
+DATA.cases.forEach((kase, index) => {
   const button = document.createElement('button');
-  button.textContent = o.label;
-  button.setAttribute('aria-pressed', 'false');
+  button.className = 'case ' + (kase.nearest === 0 ? 'bad' : 'good');
+  button.innerHTML = `${kase.label} <span class="verdict">${kase.nearest.toFixed(2)} → ${kase.solved.toFixed(2)}</span>`;
+  button.title = kase.note.replace(/<[^>]+>/g, '');
+  button.onclick = () => select(index);
+  caseBar.appendChild(button);
+});
+
+const overlayBar = document.getElementById('overlays');
+for (const [id, label] of [['anchors', 'anchors (input)'], ['truth', 'ground truth']]) {
+  const button = document.createElement('button');
+  button.textContent = label;
   button.onclick = () => {
-    if (overlays.has(o.id)) { overlays.delete(o.id); button.setAttribute('aria-pressed', 'false'); }
-    else { overlays.add(o.id); button.setAttribute('aria-pressed', 'true'); }
+    if (overlays.has(id)) { overlays.delete(id); button.classList.remove('on'); }
+    else { overlays.add(id); button.classList.add('on'); }
     render();
   };
-  bar.appendChild(button);
+  overlayBar.appendChild(button);
 }
 const reset = document.createElement('button');
 reset.textContent = 'reset view';
 reset.style.marginLeft = 'auto';
-reset.onclick = () => {
-  Object.assign(state, CAMERA);
-  render();
-};
-bar.appendChild(reset);
+reset.onclick = () => { Object.assign(state, CAMERA); render(); };
+overlayBar.appendChild(reset);
 
-function render() { for (const { canvas, panel } of canvases) draw(canvas, panel); }
-render();
+const note = document.getElementById('note');
+
+function select(index) {
+  current = index;
+  Object.assign(state, CAMERA);
+  const kase = DATA.cases[index];
+  note.innerHTML = kase.note;
+  [...caseBar.children].forEach((b, i) => b.setAttribute('aria-pressed', i === index ? 'true' : 'false'));
+  canvases.forEach(({ cap }, i) => {
+    const panel = kase.panels[i];
+    const extra = panel.openEdges - kase.truthOpenEdges;
+    const open = extra > 0
+      ? `<span class="open">${panel.openEdges} open edges (+${extra} vs truth)</span>`
+      : `<span class="closed">${panel.openEdges} open edges, as in the ground truth</span>`;
+    cap.innerHTML = `<span class="swatch" style="background:${panel.colour}"></span>` +
+      `<span class="name">${panel.label}</span> · ` +
+      `<span class="num">recall ${panel.recall.toFixed(3)} · built ${panel.faceCount} of ${kase.faces} faces · </span>${open}`;
+  });
+  render();
+}
+
+const tbody = document.querySelector('#summary tbody');
+DATA.cases.forEach((kase, index) => {
+  const row = document.createElement('tr');
+  row.innerHTML =
+    `<td>${kase.label}</td><td>${kase.faces}</td>` +
+    `<td class="${kase.nearest === 0 ? 'zero' : ''}">${kase.nearest.toFixed(3)}</td>` +
+    `<td class="${kase.solved === 1 ? 'full' : ''}">${kase.solved.toFixed(3)}</td>` +
+    `<td class="verdict">${kase.verdict}</td>` +
+    `<td>${kase.seconds}</td>`;
+  row.style.cursor = 'pointer';
+  row.onclick = () => { select(index); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  tbody.appendChild(row);
+});
+
+function render() {
+  const kase = DATA.cases[current];
+  canvases.forEach(({ canvas }, i) => draw(canvas, kase, kase.panels[i]));
+}
+
+select(0);
 </script>
 </body>
 </html>
 """
+
+# Every case names its own generator call, so the file is the record of what was
+# measured: no hidden defaults, no "the corpus" standing in for a specific mesh.
+CASES = [
+    dict(
+        label="flat 10×10",
+        category="flat",
+        build=lambda: synth.grid_plane(rows=10, cols=10, size=1.0),
+        note="<b>Proximity is exactly right here</b> — 100 quads, a boundary, no fold. "
+        "The four nearest points are the face's own corners, every time. A method that "
+        "failed this would be broken, so the easy case stays in the list.",
+    ),
+    dict(
+        label="closed box",
+        category="closed-box",
+        build=lambda: synth.box(size=1.0),
+        note="<b>Valence-3 corners, six flat faces.</b> Ties between corners are exact, and "
+        "proximity still lands on the right four because the face's own corners are the "
+        "unique nearest set. Another case the baseline wins.",
+    ),
+    dict(
+        label="curved tube ×40",
+        category="curved-tube",
+        build=lambda: synth.tube(segments=40, radius=0.5, height=1.0),
+        note="<b>Curvature and two boundary rings.</b> Forty quads bent around an axis: the "
+        "nearest four are still the right four, because the ring is convex. This is where "
+        "a normal-agreement heuristic starts to matter, not where proximity breaks.",
+    ),
+    dict(
+        label="thin rod 6:1",
+        category="thin-rod",
+        build=lambda: synth.rod(length=6.0, width=0.1),
+        note="<b>Anisotropy: 6 m long, 10 cm wide.</b> Any uniform-sampling step loses the "
+        "ends of a shape like this. Proximity survives here — which is the point of "
+        "including it: the failure we claim is not 'proximity is bad'.",
+    ),
+    dict(
+        label="thin shell 10×10",
+        category="thin-shell",
+        build=lambda: synth.thin_shell(size=1.0, gap=0.02, rows=10, cols=10, offset=0.3),
+        note="<b>The fold.</b> Two 100-quad sheets 2 cm apart, laterally offset: a corner of "
+        "the upper sheet sits almost exactly where the lower sheet's own corners average "
+        "out. Proximity takes the impostor and recovers <b>nothing</b>; adding one "
+        "constraint — the centroid is the mean of its own corners — recovers all 200 faces.",
+    ),
+    dict(
+        label="close parts",
+        category="close-parts",
+        build=lambda: synth.close_parts(size=1.0, gap=0.02, small=0.1),
+        note="<b>A big box with a small one bolted alongside.</b> On the big face the true "
+        "corners are 0.7 away and the small part's corners are 0.07 away — ten times closer. "
+        "Proximity gets 3 of 12 faces; the centroid constraint gets all 12.",
+    ),
+    dict(
+        label="two sheets 31×31 · 1,922 faces",
+        category="thin-shell",
+        build=lambda: synth.thin_shell(size=1.0, gap=0.01, rows=31, cols=31, offset=0.25),
+        note="<b>The same fold at production density</b> — 1,922 faces, one CPU core. "
+        "Proximity recovers no face at all; the solver recovers every one, and the cost is "
+        "linear in faces because the search is C(8,4) four-subsets per face either way.",
+    ),
+    dict(
+        label="thin shell · noise 5% of a cell",
+        category="thin-shell",
+        build=lambda: synth.thin_shell(size=1.0, gap=0.02, rows=10, cols=10, offset=0.3),
+        sigma=0.005,
+        note="<b>The edge of the envelope.</b> Every anchor moved by σ = 0.005 — 5% of the "
+        "0.1 cell, a quarter of the 0.02 gap between the sheets. The fold still comes back "
+        "almost whole, with a few faces lost where noise and the offset cancel each other.",
+    ),
+    dict(
+        label="thin shell · noise 10% of a cell",
+        category="thin-shell",
+        build=lambda: synth.thin_shell(size=1.0, gap=0.02, rows=10, cols=10, offset=0.3),
+        sigma=0.01,
+        note="<b>Where it breaks.</b> At σ = 0.01 the noise is half the gap: the impostor "
+        "corner and the true one are no longer distinguishable, and half the shell goes. "
+        "This is the honest tolerance of the method, per asset — not a property of the model.",
+    ),
+    dict(
+        label="thin shell · noise 20% of a cell",
+        category="thin-shell",
+        build=lambda: synth.thin_shell(size=1.0, gap=0.02, rows=10, cols=10, offset=0.3),
+        sigma=0.02,
+        note="<b>Collapse.</b> At σ = 0.02 the noise is as thick as the gap, the two sheets "
+        "interpenetrate, and almost nothing comes back. Nothing here is rounded away: the "
+        "ladder from 1.000 to 0.065 is on the page because a claimed tolerance without its "
+        "failure end is not a measurement.",
+    ),
+]
+
+
+_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+
+
+def _word(count: int) -> str:
+    return _WORDS[count] if count < len(_WORDS) else str(count)
+
+
+def _verdict(near: float, solved: float) -> str:
+    """One phrase per case, so the table can be read without the panels."""
+    if near >= 0.999 and solved >= 0.999:
+        return "tie — proximity is enough"
+    if near == 0.0 and solved >= 0.999:
+        return "proximity recovers nothing"
+    if near == 0.0:
+        return "proximity recovers nothing; we lose part of it"
+    if solved >= 0.999:
+        return "proximity loses most of the part"
+    return "we lose part of it"
 
 
 def _boundary(mesh: Mesh) -> list[list[int]]:
@@ -268,63 +446,77 @@ def _boundary(mesh: Mesh) -> list[list[int]]:
     return [list(edge) for edge, count in counts.items() if count == 1]
 
 
+def _points(points) -> list[list[float]]:
+    return [[round(float(c), 4) for c in p] for p in points]
+
+
 def _faces(mesh: Mesh) -> list[list[int]]:
     return [list(face) for face in mesh.faces]
 
 
-def _payload() -> dict:
-    shell = synth.thin_shell(size=1.0, gap=0.02, rows=3, cols=3, offset=0.3)
-    asset = synth.SyntheticAsset("thin-shell", "thin-shell", shell)
-    near = harness.evaluate_asset(asset, harness.nearest_linker, with_score=False, with_mesh=True)
-    solved = harness.evaluate_asset(
-        asset, lambda a: linkers.solver(a, k=4, width=12), with_score=False, with_mesh=True
-    )
-    anchors = extract(shell)
+def _panel(label: str, result, colour: str, stroke: str) -> dict:
+    edges = _boundary(result.mesh)
+    return {
+        "label": label,
+        "colour": colour,
+        "stroke": stroke,
+        "ambient": 0.5,
+        "vertices": _points(result.mesh.vertices),
+        "faces": _faces(result.mesh),
+        "boundary": edges,
+        "openEdges": len(edges),
+        "faceCount": len(result.mesh.faces),
+        "recall": result.matched / result.truth_faces,
+    }
 
-    def panel(label: str, result, colour: str, stroke: str, ambient: float) -> dict:
-        edges = _boundary(result.mesh)
-        return {
-            "label": label,
-            "colour": colour,
-            "stroke": stroke,
-            "ambient": ambient,
-            "vertices": [list(v) for v in result.mesh.vertices],
-            "faces": _faces(result.mesh),
-            "boundary": edges,
-            "openEdges": len(edges),
-            "faceCount": len(result.mesh.faces),
-            "recall": result.matched / result.truth_faces,
-        }
+
+def _case(spec: dict) -> dict:
+    mesh = spec["build"]()
+    asset = synth.SyntheticAsset(spec["label"], spec["category"], mesh)
+    sigma = spec.get("sigma", 0.0)
+    spurious = spec.get("spurious", 0)
+
+    def run(linker):
+        started = time.perf_counter()
+        result = harness.evaluate_asset(
+            asset,
+            linker,
+            sigma=sigma,
+            spurious=spurious,
+            with_score=False,
+            with_mesh=True,
+        )
+        return result, time.perf_counter() - started
+
+    near, _ = run(harness.nearest_linker)
+    solved, seconds = run(lambda a: linkers.solver(a, k=4, width=12))
+    anchors = extract(mesh)
+    truth_edges = _boundary(mesh)
+    near_rate = near.matched / near.truth_faces
+    solved_rate = solved.matched / solved.truth_faces
 
     return {
+        "label": spec["label"],
+        "note": spec["note"],
+        "faces": len(mesh.faces),
+        "anchors": _points(anchors.points),
+        "truth": {"vertices": _points(mesh.vertices), "faces": _faces(mesh)},
+        "truthOpenEdges": len(truth_edges),
         "panels": [
-            panel("four nearest points", near, "#ffd7d5", "#d1242f", 0.5),
-            panel("centroid solver", solved, "#c8e6c9", "#1a7f37", 0.5),
+            _panel("four nearest points", near, "#ffd7d5", "#d1242f"),
+            _panel("centroid solver", solved, "#c8e6c9", "#1a7f37"),
         ],
-        "overlays": [
-            {
-                "id": "anchors",
-                "label": "anchors (input)",
-                "kind": "points",
-                "colour": "#0969da",
-                "points": [list(p) for p in anchors.points],
-                "radius": 2.6,
-            },
-            {
-                "id": "truth",
-                "label": "ground truth",
-                "kind": "edges",
-                "colour": "#57606a",
-                "vertices": [list(v) for v in shell.vertices],
-                "faces": _faces(shell),
-            },
-        ],
-        "stats": {
-            "anchors": len(anchors.points),
-            "faces": len(shell.faces),
-            "truthOpenEdges": len(_boundary(shell)),
-        },
+        "nearest": near_rate,
+        "solved": solved_rate,
+        "verdict": _verdict(near_rate, solved_rate),
+        "seconds": f"{seconds:.1f} s",
     }
+
+
+@cache
+def _payload() -> dict:
+    """Eleven seconds of work; baked once and reused by the tests."""
+    return {"cases": [_case(spec) for spec in CASES]}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -332,9 +524,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=Path("docs/viewer.html"))
     args = parser.parse_args(argv)
     payload = _payload()
-    html = PAGE.replace("__DATA__", json.dumps(payload)).replace("__ANCHORS__", str(payload["stats"]["anchors"]))
+    cases = payload["cases"]
+    counts = {
+        "__CASES__": str(len(cases)),
+        "__TIE__": _word(sum(1 for c in cases if c["nearest"] >= 0.999)),
+        "__ZERO__": _word(sum(1 for c in cases if c["nearest"] == 0.0)),
+        "__LOSE__": _word(sum(1 for c in cases if c["solved"] < 0.999)),
+    }
+    html = PAGE.replace("__DATA__", json.dumps(payload, separators=(",", ":")))
+    for token, value in counts.items():
+        html = html.replace(token, value)
     args.out.write_text(html)
-    print(f"{args.out}: {len(payload['panels'])} panels, {len(payload['overlays'])} overlays")
+    print(f"{args.out}: {len(payload['cases'])} cases, {len(html) / 1e6:.2f} MB")
+    for case in payload["cases"]:
+        print(f"  {case['label']:<36} nearest {case['nearest']:.3f}  solver {case['solved']:.3f}  {case['seconds']}")
     return 0
 
 

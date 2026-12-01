@@ -12,12 +12,12 @@ connectivity — and every number on this page is reproducible from this reposit
 
 ![Connectivity from points: what the decoder receives, what proximity does with it, what the centroid constraint does with it](docs/figures/results-grid.svg)
 
-**Orbit it yourself →** [both arms, one camera, the same 32 points](https://wangsheng1991.github.io/openquads/viewer.html)
-— drag to rotate, scroll to zoom, switch the input on top. On the fold the
-four-nearest arm recovers **no face at all** and its red boundary is everywhere;
-the centroid solver recovers all 18 and adds no edge the ground truth does not
-already have. Nothing is loaded from a network, so `docs/viewer.html` works
-opened straight from disk as well.
+**Orbit it yourself →** [ten cases, one camera, both arms](https://wangsheng1991.github.io/openquads/viewer.html)
+— the four families where proximity already wins and stays in the list, the fold at
+200 and at 1,922 faces (it recovers **nothing** either time, while the centroid
+solver recovers everything), and a noise ladder where the solver goes 0.96 → 0.54 →
+0.07. Nothing is loaded from a network, so `docs/viewer.html` works opened straight
+from disk as well.
 
 ## Highlights
 
@@ -35,8 +35,9 @@ opened straight from disk as well.
   [baseline report](docs/SQUADGEN-BASELINE.md); two published claims were withdrawn
   after measurement and are in the [decoder log](docs/G2-DECODER.md). A benchmark
   that only prints its wins is worth nothing.
-- **Every figure regenerates** with `python scripts/make_figures.py` — no
-  third-party asset is shipped to make a picture, which is what
+- **Every figure regenerates** with `python scripts/make_figures.py`, and the
+  interactive viewer with `python scripts/make_viewer.py` — no third-party asset is
+  shipped to make a picture, which is what
   [docs/COMPLIANCE.md](docs/COMPLIANCE.md) §4 requires.
 
 The claim this project aims at, and refuses to make before the evidence exists:
