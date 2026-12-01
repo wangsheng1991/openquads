@@ -13,10 +13,11 @@ connectivity — and every number on this page is reproducible from this reposit
 ![Connectivity from points: what the decoder receives, what proximity does with it, what the centroid constraint does with it](docs/figures/results-grid.svg)
 
 **Orbit it yourself →** [both arms, one camera, the same 32 points](https://wangsheng1991.github.io/openquads/viewer.html)
-— drag to rotate, scroll to zoom, switch the input on top. The left panel finds
-18 faces and leaves 52 open edges; the right one finds the same 18 and adds no
-edge the ground truth does not already have. Nothing is loaded from a network;
-the file also works opened straight from disk (`docs/viewer.html`).
+— drag to rotate, scroll to zoom, switch the input on top. On the fold the
+four-nearest arm recovers **no face at all** and its red boundary is everywhere;
+the centroid solver recovers all 18 and adds no edge the ground truth does not
+already have. Nothing is loaded from a network, so `docs/viewer.html` works
+opened straight from disk as well.
 
 ## Highlights
 

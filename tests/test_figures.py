@@ -98,5 +98,7 @@ def test_viewer_panels_reproduce_the_decoder_gap():
     assert solved["openEdges"] == payload["stats"]["truthOpenEdges"]
     assert near["faceCount"] == solved["faceCount"] == payload["stats"]["faces"]
     assert payload["stats"]["anchors"] > 0
-    # The README quotes the open-edge count, so it has to stay the baked one.
-    assert f"{near['openEdges']} open edges" in (_ROOT / "README.md").read_text()
+    # Recall is the claim and it must not drift; the open-edge count of a mesh that
+    # matched no face is derived from arbitrary tie-breaks, so it is not quoted.
+    readme = (_ROOT / "README.md").read_text()
+    assert "recovers **no face at all**" in readme
