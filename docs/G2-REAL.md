@@ -57,6 +57,41 @@ generation (5) and not assembly (1). The scanner is throwing away a candidate th
 was present, which is a different failure from the synthetic rig's, where the
 constraints were either load-bearing or irrelevant and assembly did the rejecting.
 
+## Noise: how much upstream error the decoder survives
+
+Noise is expressed as a fraction of the **mean edge length**, because a fraction
+of the bounding box says nothing useful — on the duck, 0.5% of the diagonal is
+already a tenth of an edge. Two error models, both run on real assets:
+
+- **independent** — vertices and centroids perturbed separately. This is what a
+  generator that predicts both will actually do.
+- **consistent** — centroids recomputed from the perturbed vertices, so the mean
+  constraint still holds exactly. An upper bound.
+
+| asset | noise | independent | consistent |
+| --- | --- | --- | --- |
+| duck (2,144) | clean | 1.000 | 1.000 |
+| duck | 1% of edge | 0.999 | 1.000 |
+| duck | 2% | 0.994 | 1.000 |
+| duck | 5% | 0.890 | 1.000 |
+| duck | 10% | 0.628 | 0.987 |
+| SQuadGen layout (13,764) | clean | 0.950 | — |
+| SQuadGen layout | 2% of edge | **0.760** | — |
+
+Two readings, one uncomfortable:
+
+1. **The tolerance is not a constant.** At 2% edge noise the 2,144-face asset
+   loses 0.6 points and the 13,764-face one loses 19. A dense, irregular layout
+   has far less margin, so "the decoder survives generator error" is a
+   per-asset claim, not a property.
+2. **Independent error is the realistic model and the worse one.** At 5% the gap
+   between independent and consistent is a full 11 points: a generator whose
+   centroids do not come from its own vertices pays for it.
+
+For G3 this sets the bar: upstream vertex error must stay near **1–2% of the mean
+edge**, or the decoder starts losing faces faster than the generator's own
+geometry error would suggest.
+
 ## What this changes
 
 - **The claim now has real-asset evidence**: with given anchors, 100% of a
