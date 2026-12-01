@@ -1,10 +1,10 @@
-"""A minimal, dependency-free mesh model with OBJ / ASCII-PLY readers.
+"""A minimal, dependency-free mesh model with OBJ / PLY readers.
 
 Everything downstream (metrics, loops, UV checks) works on :class:`Mesh`, so the
 measurement layer has no third-party dependencies: a reviewer can read the whole
 path from file bytes to scorecard without trusting a black box.
 
-Deliberately unsupported: binary PLY, GLB/GLTF, Draco. Those are converter
+Deliberately unsupported: GLB/GLTF, Draco. Those are converter
 problems, not measurement problems; see docs/BENCHMARK.md for the accepted
 input formats and the converter command lines.
 """
@@ -117,16 +117,115 @@ def read_obj(path: str | Path) -> Mesh:
     )
 
 
+_PLY_TYPES = {
+    "char": "b", "int8": "b",
+    "uchar": "B", "uint8": "B",
+    "short": "h", "int16": "h",
+    "ushort": "H", "uint16": "H",
+    "int": "i", "int32": "i",
+    "uint": "I", "uint32": "I",
+    "float": "f", "float32": "f",
+    "double": "d", "float64": "d",
+}
+
+
+def _ply_header(raw: bytes) -> tuple[str, list[tuple[str, int, list[tuple[str, str, str]]]], int]:
+    """Split the header into (format, [(element, count, properties)], body offset)."""
+    marker = raw.find(b"end_header")
+    if marker < 0:
+        raise ValueError("PLY header has no end_header")
+    end = raw.find(b"\n", marker)
+    end = len(raw) if end < 0 else end + 1
+    header = raw[:marker].decode("ascii", errors="replace")
+    fmt = ""
+    elements: list[tuple[str, int, list[tuple[str, str, str]]]] = []
+    for line in header.splitlines():
+        bits = line.split()
+        if not bits:
+            continue
+        if bits[0] == "format" and len(bits) >= 2:
+            fmt = bits[1]
+        elif bits[0] == "element" and len(bits) >= 3:
+            elements.append((bits[1], int(bits[2]), []))
+        elif bits[0] == "property" and elements:
+            props = elements[-1][2]
+            if bits[1] == "list":
+                props.append(("list", bits[2], bits[3]))
+            else:
+                props.append(("scalar", bits[1], bits[2]))
+    return fmt, elements, end
+
+
+def _read_binary_ply(raw: bytes, offset: int, elements, endian: str) -> Mesh:
+    """Walk the element stream, keeping positions and face indices.
+
+    Real quad assets arrive as binary PLY (hapPLY, VCGLIB), so this is the reader
+    that actually gets used; it handles extra per-vertex properties by skipping
+    them rather than assuming a fixed layout.
+    """
+    import struct
+
+    vertices: list[Vec3] = []
+    faces: list[tuple[int, ...]] = []
+    position = offset
+    for name, count, props in elements:
+        if name == "vertex":
+            layout = []
+            for kind, a, b in props:
+                if kind == "list":
+                    raise ValueError("list property on vertices is not supported")
+                layout.append((a, b))
+            for _ in range(count):
+                record: dict[str, float] = {}
+                for type_name, prop_name in layout:
+                    code = _PLY_TYPES[type_name]
+                    (value,) = struct.unpack_from(endian + code, raw, position)
+                    position += struct.calcsize(code)
+                    record[prop_name] = value
+                vertices.append(
+                    (float(record.get("x", 0.0)), float(record.get("y", 0.0)), float(record.get("z", 0.0)))
+                )
+        elif name == "face":
+            for _ in range(count):
+                for kind, a, b in props:
+                    if kind == "scalar":
+                        code = _PLY_TYPES[a]
+                        position += struct.calcsize(code)
+                        continue
+                    count_code = _PLY_TYPES[a]
+                    index_code = _PLY_TYPES[b]
+                    (n,) = struct.unpack_from(endian + count_code, raw, position)
+                    position += struct.calcsize(count_code)
+                    wrapped = struct.unpack_from(endian + ("%d%s" % (n, index_code)), raw, position)
+                    position += struct.calcsize(index_code) * n
+                    faces.append(tuple(int(i) for i in wrapped))
+        else:
+            # Unknown element: skip it only if every property is a scalar.
+            for _ in range(count):
+                for kind, a, b in props:
+                    if kind == "list":
+                        raise ValueError(
+                            "cannot skip an element with list properties: %r" % (name,)
+                        )
+                    position += struct.calcsize(_PLY_TYPES[a])
+    return Mesh(vertices=vertices, faces=faces)
+
+
 def read_ply(path: str | Path) -> Mesh:
-    """Parse ASCII PLY. Binary PLY is rejected with a pointer to the converter."""
+    """Parse ASCII or binary PLY (little- and big-endian)."""
     vertices: list[Vec3] = []
     faces: list[tuple[int, ...]] = []
     with open(path, "rb") as handle:
         raw = handle.read()
     if not raw.startswith(b"ply"):
         raise ValueError(f"{path}: not a PLY file")
-    if b"format ascii" not in raw.split(b"end_header")[0]:
-        raise ValueError(f"{path}: only 'format ascii' PLY is supported (convert with `ply2ply --binary` off or use OBJ)")
+    fmt, elements, body_start = _ply_header(raw)
+    if fmt.startswith("binary"):
+        endian = ">" if fmt.endswith("big_endian") else "<"
+        mesh = _read_binary_ply(raw, body_start, elements, endian)
+        return Mesh(vertices=mesh.vertices, faces=mesh.faces, source=str(path))
+    if fmt != "ascii":
+        raise ValueError(f"{path}: unsupported PLY format {fmt!r}")
     text = raw.decode("utf-8", errors="replace")
     header, _, body = text.partition("end_header\n")
     n_vertex = n_face = 0

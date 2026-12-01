@@ -1,0 +1,86 @@
+# G2 on real quad layouts
+
+The synthetic rig answers "does the representation work on shapes we invented".
+This page answers the question a public claim actually needs: **on a quad layout a
+human made, how much of it comes back from anchors alone?**
+
+Nothing here is trained. The decoder gets one point per vertex with its normal,
+one point per face centroid with the face normal, and a face budget equal to the
+number of faces. Connectivity is thrown away and has to be rebuilt.
+
+## Assets
+
+Both from MIT-licensed repositories, downloaded and kept local — not committed and
+not redistributed, per [COMPLIANCE.md](COMPLIANCE.md):
+
+| asset | source | faces | all quads |
+| --- | --- | --- | --- |
+| `duck_quad.ply` | `xueyuhanlang/QuadTools4SquadGen` (MIT), `samples/` | 2,144 | yes |
+| `59a7e911…ply` | `microsoft/SQuadGen` (MIT), `examples/` | 13,764 | yes |
+
+Real assets arrive as **binary** PLY, which the reader did not support until this
+step; it now parses little- and big-endian binary PLY and skips the extra
+per-vertex properties (normals, colours) that exporters write.
+
+## Results (exact face-set match against the original layout)
+
+| asset | faces | four nearest points | solver, width 8 | solver, width 12 | solver time |
+| --- | --- | --- | --- | --- | --- |
+| `duck_quad.ply` | 2,144 | 0.873 (1,871) | 0.997 (2,138) | **1.000 (2,144)** | 8 s |
+| `59a7e911…ply` | 13,764 | 0.453 (6,238) | 0.887 (12,216) | **0.950 (13,080)** | 146 s |
+
+Two things to read from that table.
+
+1. **Real layouts are harder than the rig.** The synthetic corpus is 1.000 at
+   every width; a 13,764-face artist mesh is 0.950. Real layouts are denser,
+   irregular, and contain non-planar quads and high-valence poles — exactly the
+   cases the six procedural families do not produce.
+2. **The tuned constant was wrong, and the data said so.** The solver's shortlist
+   width defaulted to 8 because it was chosen on the rig, where 8 and 12 are
+   indistinguishable. On the real mesh, 8 leaves **8.8% of faces with their true
+   corners outside the candidate set** — unreachable at any score. Width 12
+   recovers most of that; width 16 costs three times the search and is slightly
+   worse (0.992 against 0.994 on a 3,000-face subset). The default is now 12, for
+   `C(12,4) = 495` subsets per face.
+
+## Where the remaining loss is (3,000-face subset of the 13,764, width 12)
+
+| stage | faces lost | reading |
+| --- | --- | --- |
+| candidate generation | 5 | true corners not among the 12 nearest normal-aligned points |
+| scoring | 11 | the four were in the set, the wrong four won |
+| assembly | 1 | the right four were built, then rejected — the other 13 rejections (`duplicate_face` 9, `edge_overused` 5) were of wrong faces anyway |
+| **total** | **17 of 3,000** | 2,983 matched |
+
+At width 12 the residual is mostly **scoring** (11 faces), not candidate
+generation (5) and not assembly (1). The scanner is throwing away a candidate that
+was present, which is a different failure from the synthetic rig's, where the
+constraints were either load-bearing or irrelevant and assembly did the rejecting.
+
+## What this changes
+
+- **The claim now has real-asset evidence**: with given anchors, 100% of a
+  2,144-quad artist layout and 95.0% of a 13,764-quad one come back exactly. That
+  is the number that matters for "the representation is not the bottleneck".
+- **The synthetic 1.000 was optimistic about real data** by about five points at
+  scale. The synthetic tables stay as they are, with this page beside them.
+- **Speed is now a product problem, not a research one.** 146 s for 13,764 faces
+  on one core is `O(faces × points)` in the shortlist. A uniform grid or k-d tree
+  removes it; until then the tool is fine for assets under ~5k faces.
+
+## What is still missing
+
+- **Two assets, one source family.** Both come from research repositories built
+  for a quad-layout paper. Neither is a consumer image-to-3D output, which is the
+  distribution that matters.
+- **No noise yet.** These are artist-clean anchors. The synthetic σ = 0.02 result
+  (thin shell 0.632) is the warning about what generator error will do.
+- **No triangles.** Both assets are all quads; mixed meshes are untested here.
+
+## Reproduce
+
+```bash
+python scripts/g2_real.py path/to/asset.ply                  # width 12, default
+python scripts/g2_real.py path/to/asset.ply --width 8
+python scripts/g2_real.py path/to/asset.ply --limit 3000
+```

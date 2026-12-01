@@ -148,13 +148,18 @@ def _subset_score(anchors: Anchors, centroid_index: int, chosen, scale: float) -
     )
 
 
-def solver(anchors: Anchors, k: int = 4, width: int = 8) -> list[list[int]]:
+def solver(anchors: Anchors, k: int = 4, width: int = 12) -> list[list[int]]:
     """Exhaustive subset search over a surface-aware shortlist.
 
     A centroid is the mean of its own corners, so the decoder can check its answer
     against its input. That single constraint is what separates the two sheets of
-    a thin shell, where proximity alone is hopeless. With `width` 8 and four
-    corners there are 70 subsets per face — cheap, and still exact.
+    a thin shell, where proximity alone is hopeless.
+
+    `width` is the one tuned constant. On the synthetic rig 8 and 12 are
+    indistinguishable; on real quad layouts 8 is too narrow — 8.8% of a
+    13,764-face artist mesh has true corners outside it, and moving to 12 recovers
+    most of them. 16 costs three times the search and is slightly worse on the
+    same mesh. `C(12,4) = 495` subsets per face.
     """
     candidates: list[list[int]] = []
     for ci in range(len(anchors.centroids)):
