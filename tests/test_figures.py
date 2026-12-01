@@ -54,3 +54,22 @@ def test_every_figure_the_docs_reference_exists():
             if not (page.parent / target).exists():
                 missing.append(f"{page.relative_to(_ROOT)} -> {target}")
     assert missing == []
+
+
+def test_hero_states_the_test_count_that_is_actually_on_disk(tmp_path):
+    make_figures.figure_hero(tmp_path / "hero.svg")
+    text = (tmp_path / "hero.svg").read_text()
+    assert f"{make_figures._test_count()} TESTS" in text
+    assert make_figures._test_count() == sum(
+        1
+        for path in (_ROOT / "tests").glob("test_*.py")
+        for line in path.read_text().splitlines()
+        if line.startswith("def test_")
+    )
+
+
+def test_baseline_scatter_carries_the_two_verdicts(tmp_path):
+    make_figures.figure_baseline_scatter(tmp_path / "base.svg")
+    text = (tmp_path / "base.svg").read_text()
+    assert "Two cards, two verdicts" in text
+    assert text.count("<circle") >= 10

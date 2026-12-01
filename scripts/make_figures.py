@@ -177,6 +177,76 @@ def render_points(mesh: Mesh, *, x: float, y: float, size: float, radius: float 
     return "".join(dots)
 
 
+def render_wireframe(
+    mesh: Mesh,
+    *,
+    x: float,
+    y: float,
+    size: float,
+    colour: str = "#58a6ff",
+    azimuth: float = -0.9,
+    elevation: float = 0.75,
+    width_near: float = 1.35,
+    width_far: float = 0.45,
+    opacity_near: float = 0.95,
+    opacity_far: float = 0.18,
+    roll: float = 0.0,
+) -> str:
+    """Draw only edges, thickness and opacity falling off with depth.
+
+    Filled faces carry the shape; edges carry the *quad* character, which is what
+    a banner for this project has to show in one glance.
+    """
+    if not mesh.vertices or not mesh.faces:
+        return ""
+    cr, sr = math.cos(roll), math.sin(roll)
+
+    def spun(point):
+        vx, vy, vz = _rotate(point, azimuth, elevation)
+        return vx * cr - vz * sr, vy, vx * sr + vz * cr
+
+    view = [spun(p) for p in mesh.vertices]
+    xs = [p[0] for p in view]
+    zs = [p[2] for p in view]
+    ys = [p[1] for p in view]
+    lo_x, hi_x = min(xs), max(xs)
+    lo_z, hi_z = min(zs), max(zs)
+    lo_y, hi_y = min(ys), max(ys)
+    span = max(hi_x - lo_x, hi_z - lo_z) or 1.0
+    scale = (size * 0.9) / span
+    cx, cy = x + size / 2, y + size / 2
+    ox, oz = (lo_x + hi_x) / 2, (lo_z + hi_z) / 2
+    depth_span = (hi_y - lo_y) or 1.0
+
+    seen: set[tuple[int, int]] = set()
+    edges = []
+    for face in mesh.faces:
+        n = len(face)
+        for i in range(n):
+            a, b = face[i], face[(i + 1) % n]
+            key = (a, b) if a < b else (b, a)
+            if key in seen:
+                continue
+            seen.add(key)
+            vx1, vy1, vz1 = spun(mesh.vertices[a])
+            vx2, vy2, vz2 = spun(mesh.vertices[b])
+            depth = ((vy1 + vy2) / 2 - lo_y) / depth_span  # 0 far, 1 near
+            edges.append((depth, vx1, vz1, vx2, vz2))
+    edges.sort(key=lambda item: item[0])
+
+    parts = []
+    for depth, vx1, vz1, vx2, vz2 in edges:
+        w = width_far + (width_near - width_far) * depth
+        o = opacity_far + (opacity_near - opacity_far) * depth
+        parts.append(
+            f'<line x1="{cx + (vx1 - ox) * scale:.2f}" y1="{cy - (vz1 - oz) * scale:.2f}" '
+            f'x2="{cx + (vx2 - ox) * scale:.2f}" y2="{cy - (vz2 - oz) * scale:.2f}" '
+            f'stroke="{colour}" stroke-width="{w:.2f}" stroke-opacity="{o:.2f}" '
+            f'stroke-linecap="round"/>'
+        )
+    return "".join(parts)
+
+
 # -- page furniture ---------------------------------------------------------
 
 
@@ -408,15 +478,154 @@ def figure_pipeline(path: Path) -> None:
     print(f"{path}: pipeline")
 
 
+def _test_count() -> int:
+    """Count the test functions on disk, so the banner cannot drift from reality."""
+    tests = Path(__file__).resolve().parents[1] / "tests"
+    return sum(
+        1
+        for path in tests.glob("test_*.py")
+        for line in path.read_text().splitlines()
+        if line.startswith("def test_")
+    )
+
+
+def figure_hero(path: Path) -> None:
+    """The banner: what this is, in one glance, on a dark ground that suits both themes."""
+    width, height = 1280.0, 430.0
+    tube = synth.tube(segments=18, radius=0.52, height=1.35)
+    body = [
+        '<defs>'
+        '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#0b1220"/><stop offset="0.55" stop-color="#101827"/>'
+        '<stop offset="1" stop-color="#0b1220"/></linearGradient>'
+        '<radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">'
+        '<stop offset="0" stop-color="#1f6feb" stop-opacity="0.38"/>'
+        '<stop offset="0.6" stop-color="#1f6feb" stop-opacity="0.07"/>'
+        '<stop offset="1" stop-color="#0b1220" stop-opacity="0"/></radialGradient>'
+        "</defs>",
+        f'<rect width="{width}" height="{height}" fill="url(#bg)"/>',
+        f'<ellipse cx="957" cy="215" rx="250" ry="215" fill="url(#glow)"/>',
+        render_wireframe(tube, x=790, y=42, size=350, colour="#1f6feb", roll=-0.42,
+                         width_near=9.0, width_far=4.0, opacity_near=0.16, opacity_far=0.03),
+        render_wireframe(tube, x=790, y=42, size=350, colour="#79c0ff", roll=-0.42,
+                         width_near=1.6, width_far=0.6),
+        _text(64, 92, f"APACHE-2.0  ·  ZERO RUNTIME DEPENDENCIES  ·  {_test_count()} TESTS", size=12,
+              fill="#7d8590"),
+        _text(64, 168, "OpenQuads", size=68, weight="700", fill="#f0f6fc"),
+        _text(64, 214, "Quad meshes measured in public — the open alternative to", size=19,
+              fill="#9aa4b2"),
+        _text(64, 240, "commercial image-to-3D APIs, judged on the number they omit:", size=19,
+              fill="#9aa4b2"),
+        _text(64, 266, "how much an artist still has to fix.", size=19, weight="600", fill="#e6edf3"),
+    ]
+    chips = [
+        ("1.000", "face recall, given anchors"),
+        ("0.950", "on a 13,764-quad layout"),
+        ("2 of 12", "baseline runs that failed"),
+    ]
+    x = 64.0
+    for value, label in chips:
+        chip_w = 8 + 16 + 7.0 * len(label) + 14
+        body.append(
+            f'<rect x="{x}" y="316" width="{chip_w}" height="52" rx="10" fill="#161b22" '
+            f'stroke="#30363d"/>'
+        )
+        body.append(_text(x + 16, 340, value, size=17, weight="700", fill="#58a6ff"))
+        body.append(_text(x + 16, 358, label, size=11.5, fill="#8b949e"))
+        x += chip_w + 14
+    path.write_text(_svg(width, height, "".join(body)))
+    print(f"{path}: hero")
+
+
+def figure_baseline_scatter(path: Path) -> None:
+    """Our card and QuadTools' card disagree on the same ten meshes.
+
+    The numbers are the published rows of docs/SQUADGEN-BASELINE.md; the meshes
+    themselves are SQuadGen output and are deliberately not in this repository.
+    """
+    rows = [
+        ("3_holes", 3232, 84.2, 0.701), ("3_holes", 2048, 80.9, 0.076),
+        ("blockLP", 4896, 89.3, 0.807), ("blockLP", 5376, 89.7, 1.000),
+        ("fandisk", 6304, 89.2, 0.145), ("fandisk", 5088, 89.4, 0.099),
+        ("fertility", 8544, 83.9, 0.209), ("fertility", 8608, 83.7, 0.125),
+        ("trim_star_14k", 7392, 89.1, 0.246), ("trim_star_14k", 5632, 88.8, 0.291),
+    ]
+    colours = {
+        "3_holes": "#d1242f", "blockLP": "#1a7f37", "fandisk": "#0969da",
+        "fertility": "#8250df", "trim_star_14k": "#bf3989",
+    }
+    width, height = 880.0, 604.0
+    left, top, plot_w, plot_h = 96.0, 152.0, 690.0, 318.0
+    x_min, x_max = 0.0, 1.05
+    y_min, y_max = 76.0, 92.0
+
+    def sx(value: float) -> float:
+        return left + (value - x_min) / (x_max - x_min) * plot_w
+
+    def sy(value: float) -> float:
+        return top + plot_h - (value - y_min) / (y_max - y_min) * plot_h
+
+    body = [
+        _text(48, 52, "Two cards, two verdicts", size=24, weight="700"),
+        _text(48, 80, "Same ten SQuadGen layouts. Our pillar composite says they are all "
+                      "roughly alike;", size=13.5, fill=MUTED),
+        _text(48, 100, "QuadTools' loop simplicity says two of them are almost not quad meshes at all.",
+              size=13.5, fill=MUTED),
+        f'<rect x="{left}" y="{top}" width="{plot_w}" height="{plot_h}" rx="10" fill="#f6f8fa" stroke="{FAINT}"/>',
+    ]
+    for tick in (80, 84, 88, 92):
+        y = sy(tick)
+        body.append(f'<line x1="{left}" y1="{y:.1f}" x2="{left + plot_w}" y2="{y:.1f}" stroke="#eaeef2"/>')
+        body.append(_text(left - 14, y + 4, f"{tick}", size=11.5, fill=MUTED, anchor="end"))
+    for tick in (0.0, 0.25, 0.5, 0.75, 1.0):
+        x = sx(tick)
+        body.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{top + plot_h}" stroke="#eaeef2"/>')
+        body.append(_text(x, top + plot_h + 22, f"{tick:.2f}", size=11.5, fill=MUTED, anchor="middle"))
+    body.append(_text(left - 14, top - 14, "composite", size=12, fill=INK, anchor="end"))
+    body.append(_text(left + plot_w / 2, top + plot_h + 50,
+                      "QuadTools loop simplicity  (FratioN)", size=12, fill=INK, anchor="middle"))
+
+    for asset, faces, composite, fratio in rows:
+        cx, cy = sx(fratio), sy(composite)
+        radius = 5.5 + 4.0 * (faces - 2000) / 6600
+        body.append(
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{radius:.1f}" fill="{colours[asset]}" '
+            f'fill-opacity="0.85" stroke="#ffffff" stroke-width="1.5"/>'
+        )
+    body.append(_text(sx(0.076) + 10, sy(80.9) + 4, "3_holes · seed 1", size=11.5, fill=colours["3_holes"]))
+    body.append(_text(sx(1.0) - 12, sy(89.7) - 12, "blockLP · seed 1", size=11.5,
+                      fill=colours["blockLP"], anchor="end"))
+    body.append(_text(sx(0.145) + 10, sy(89.2) - 10, "fandisk", size=11.5, fill=colours["fandisk"]))
+
+    # The band our card compresses everything into, against a spread of 0.08-1.00.
+    body.append(
+        f'<rect x="{sx(0.0)}" y="{sy(90.0):.1f}" width="{plot_w}" height="{sy(81.0) - sy(90.0):.1f}" '
+        f'fill="{ACCENT}" fill-opacity="0.06"/>'
+    )
+    body.append(_text(left + 10, sy(81.0) - 10, "our composite: all ten layouts land in 81–90", size=11.5,
+                      fill=ACCENT))
+    body.append(_text(sx(0.5), top + plot_h - 12, "their loop simplicity spans 0.08 → 1.00 on the same meshes",
+                      size=11.5, fill=MUTED, anchor="middle"))
+
+    for index, asset in enumerate(colours):
+        x = left + index * 132
+        body.append(f'<circle cx="{x}" cy="{height - 34}" r="5" fill="{colours[asset]}"/>')
+        body.append(_text(x + 12, height - 30, asset, size=11.5, fill=MUTED))
+    path.write_text(_svg(width, height, "".join(body)))
+    print(f"{path}: {len(rows)} layouts")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=Path("docs/figures"))
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
+    figure_hero(args.out / "hero.svg")
     figure_pipeline(args.out / "pipeline.svg")
     figure_thin_shell(args.out / "g2-thin-shell.svg")
     figure_categories(args.out / "g2-categories.svg")
     figure_noise_split(args.out / "noise-split.svg")
+    figure_baseline_scatter(args.out / "squadgen-baseline.svg")
     return 0
 
 

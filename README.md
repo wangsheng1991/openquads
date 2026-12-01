@@ -1,5 +1,7 @@
 # OpenQuads
 
+![OpenQuads — quad meshes measured in public](docs/figures/hero.svg)
+
 **The open alternative to commercial image-to-3D APIs — judged on the one number
 they do not publish: how much an artist still has to fix.**
 

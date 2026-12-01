@@ -41,6 +41,8 @@ sampling time, not the whole run.
 Mean composite **86.8** over the ten layouts, mean sampling time **130 s** per
 layout at `res 8192`.
 
+![Two cards, two verdicts](figures/squadgen-baseline.svg)
+
 Three things this table says, in the order they matter for a claim.
 
 1. **The topology pillar is saturated.** Every layout is 100% quads, closed, with no
