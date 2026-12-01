@@ -27,6 +27,11 @@ easy to find; the constraint is satisfied by *overlapping* quads, and overlap is
 assembly step then refuses (`edge_overused` 626 of 2,144). A layout is not implied by its
 points; it has to be predicted.
 
+Both rows rerun, offline, on the asset in this repository:
+
+    python scripts/quad_from_points.py --mesh assets/real/duck_quad.ply            # 0.046
+    python scripts/quad_from_points.py --mesh assets/real/duck_quad.ply --mode relax  # still 0.046
+
 So this repository cannot yet produce a quad mesh *from scratch* on a photo. What it can do
 is take the triangles the vendors already ship and give them the quad layer they do not.
 
