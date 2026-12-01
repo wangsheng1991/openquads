@@ -2,6 +2,11 @@
 
 ![OpenQuads — quad meshes measured in public](docs/figures/hero.svg)
 
+![ci](https://github.com/wangsheng1991/openquads/actions/workflows/ci.yml/badge.svg)
+![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)
+![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)
+![deps](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
+
 **The open alternative to commercial image-to-3D APIs — judged on the one number
 they do not publish: how much an artist still has to fix.**
 
