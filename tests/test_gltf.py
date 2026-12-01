@@ -12,7 +12,7 @@ import struct
 
 import pytest
 
-from openquads.gltf import read_glb
+from openquads.gltf import ShortRead, declared_bbox, read_glb, read_header
 from openquads.metrics import measure
 
 
@@ -98,6 +98,24 @@ def test_node_transform_is_applied(tmp_path):
     xs = sorted({round(v[0], 6) for v in mesh.vertices})
     # scale is applied first, then the translation: -1 -> -2 + 10 = 8
     assert xs[0] == 8.0 and xs[-1] == 12.0
+
+
+def test_a_prefix_is_enough_to_read_the_declared_box(tmp_path):
+    """The census never downloads a file whole: header + JSON chunk must be enough."""
+    data = write_glb(tmp_path / "cube.glb", CUBE, CUBE_TRIS).read_bytes()
+    json_size = struct.unpack_from("<I", data, 12)[0]
+    gltf, length = read_header(data[: 20 + json_size])
+    assert length == len(data)
+    low, high = declared_bbox(gltf)
+    assert low == (-1.0, -1.0, -1.0) and high == (1.0, 1.0, 1.0)
+
+
+def test_a_prefix_that_cuts_the_json_chunk_is_refused(tmp_path):
+    data = write_glb(tmp_path / "cube.glb", CUBE, CUBE_TRIS).read_bytes()
+    json_size = struct.unpack_from("<I", data, 12)[0]
+    # Half a JSON chunk parses as nothing; it must not parse as a smaller mesh.
+    with pytest.raises(ShortRead):
+        read_header(data[: 20 + json_size // 2])
 
 
 def test_a_file_that_is_not_a_glb_is_rejected(tmp_path):

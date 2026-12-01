@@ -60,6 +60,9 @@ We call them; we do not vendor or redistribute them.
   `docs/ARENA-BASELINE.md`, rendered at bake time from files that are downloaded and
   deleted. They illustrate a measurement; they are not a quality claim about a
   vendor, and they are never training data;
+- **a bounding-box census** (`scripts/arena_flatness.py`) read from each GLB's
+  header with a ranged HTTP request: the JSON chunk and nothing else, no geometry
+  built, nothing written to disk and nothing kept;
 - no model weights, no datasets, no vendor assets, no third-party binaries.
 
 Model weights produced by this project will be released under a licence chosen at

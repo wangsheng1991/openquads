@@ -30,6 +30,64 @@ _COMPONENT = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 51
 _WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
+class ShortRead(ValueError):
+    """The byte prefix stops before the JSON chunk ends — fetch more, do not measure.
+
+    A census over a remote corpus reads the first few kilobytes of each file. A
+    prefix that happens to cut the JSON chunk in half must not come back as a
+    smaller mesh; it has to say it is incomplete.
+    """
+
+
+def read_header(data: bytes) -> tuple[dict, int]:
+    """Parse the JSON chunk out of a **prefix** of a GLB; the geometry is never touched.
+
+    GLB puts the JSON chunk first, so every accessor's declared ``count`` and
+    ``min``/``max`` is readable without the binary chunk — which is what makes a
+    bounding-box census over 2,300 remote files cheaper than one 300 MB download.
+    Returns ``(gltf, length)`` where ``length`` is the file size the header claims.
+    """
+    if len(data) < 20:
+        raise ShortRead(f"prefix of {len(data)} bytes is too short for a GLB header")
+    magic, version, length = struct.unpack_from("<4sII", data, 0)
+    if magic != b"glTF":
+        raise ValueError(f"not a GLB (magic {magic!r})")
+    if version != 2:
+        raise ValueError(f"GLB version {version}, only 2 is supported")
+    size, kind = struct.unpack_from("<II", data, 12)
+    if kind != _JSON_CHUNK:
+        raise ValueError(f"first chunk is not JSON ({kind:#x})")
+    if len(data) < 20 + size:
+        raise ShortRead(f"prefix holds {len(data)} bytes, the JSON chunk needs {20 + size}")
+    return json.loads(data[20 : 20 + size].decode("utf-8")), length
+
+
+def declared_bbox(gltf: dict) -> tuple[Vec3, Vec3] | None:
+    """Union of the declared POSITION bounds of every TRIANGLES primitive.
+
+    Nodal transforms are **not** applied, because none of the files this is used on
+    carries one that moves a bound: on three arena files the declared box matched
+    the built one to four decimals. Local space is enough for a ratio.
+    """
+    low = [float("inf")] * 3
+    high = [float("-inf")] * 3
+    seen = 0
+    for mesh in gltf.get("meshes", []):
+        for primitive in mesh.get("primitives", []):
+            if primitive.get("mode", 4) != 4:
+                continue
+            accessor = gltf["accessors"][primitive["attributes"]["POSITION"]]
+            if "min" not in accessor or "max" not in accessor:
+                continue
+            seen += 1
+            for axis in range(3):
+                low[axis] = min(low[axis], accessor["min"][axis])
+                high[axis] = max(high[axis], accessor["max"][axis])
+    if not seen:
+        return None
+    return (low[0], low[1], low[2]), (high[0], high[1], high[2])
+
+
 def count_triangles(path: str | Path) -> int:
     """Triangles in a GLB, read from the accessors — the geometry is never built.
 

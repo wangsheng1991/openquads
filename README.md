@@ -31,7 +31,11 @@ is loaded from a network, so `docs/viewer.html` works opened straight from disk.
   composite is never published without its pillars beside it. That includes the
   files themselves: [the arena baseline](docs/ARENA-BASELINE.md) reads 30 public
   downloads, and the same three prompts come back as **11,028 to 2,762,652
-  triangles**, with up to 2,952 non-manifold edges in one model's three files.
+  triangles**, with up to 2,952 non-manifold edges in one model's three files. The
+  same page censuses all **2,313** GLBs in that corpus from their headers alone:
+  **17 of them are under 1% thick, 16 of those a 0.002-deep sheet from one model** —
+  4.7 million triangles of owl, avocado and pharaoh, all cut to the same depth. Not
+  every download is an object.
 - **Zero runtime dependencies.** Stdlib only, `pip install -e .`, the whole suite
   runs in about a second, CI on Python 3.10–3.13. The report generator, the figures and the
   renderer are all in this repository.

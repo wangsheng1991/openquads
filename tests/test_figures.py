@@ -142,3 +142,15 @@ def test_viewer_opens_with_a_real_asset():
     assert 0.86 < duck["nearest"] < 0.88, duck["nearest"]
     assert duck["solved"] == 1.0
     assert "QuadTools4SquadGen" in duck["note"]
+
+
+def test_flatness_census_figure_names_the_one_model_that_drives_it(tmp_path):
+    make_figures.figure_arena_flatness(tmp_path / "flat.svg")
+    text = (tmp_path / "flat.svg").read_text()
+    assert "Not every download is an object" in text
+    # the cluster, the count of sheets, and the depth that repeats
+    assert "16 sheets, one model, one depth: 0.002" in text
+    assert "2,296 of 2,313" in text
+    assert "4,704,698" in text
+    # every non-empty bin is drawn: 11 bars plus the page background, no zero bins
+    assert text.count("<rect") == 13

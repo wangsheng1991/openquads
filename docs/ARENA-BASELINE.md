@@ -24,6 +24,12 @@ This is not a leaderboard re-run. Elo already exists. This is a measurement of t
 
     python scripts/arena_baseline.py --prompts 3 --out /tmp/arena.md
 
+- A second, cheaper pass covers the whole corpus: `scripts/arena_flatness.py` reads each
+  GLB's JSON chunk with a ranged HTTP request — 32 KB, not the file — and reports the
+  bounding box the exporter declared. No geometry is built and nothing is stored.
+
+    python scripts/arena_flatness.py --jsonl /tmp/flat.jsonl --out /tmp/flat.json
+
 ## The same prompt, three models
 
 *A photograph of a portrait of a statue of a pharaoh wearing steampunk glasses* —
@@ -85,6 +91,61 @@ edges, 2,582,529 triangles**.
    pairs. That is the gap this project is about, and it is a gap in the *format*, not
    only in the models: the quad half of the pipeline has to be rebuilt by whoever wants
    it, and today that is an artist.
+
+## Not every download is an object
+
+One file in the corpus is not an object at all, and it is worth starting there.
+TRELLIS.2-4B's answer to *a photograph of a portrait of a statue of a pharaoh wearing
+steampunk glasses* carries **297,746 triangles inside 1.0015 × 1.0015 × 0.002** — a
+sheet two thousandths as thick as it is wide. Two independent readings agree: the
+accessor bounds declared in the file's own header, and `openquads.gltf` rebuilding all
+297,746 triangles with the node transforms applied. It is the file, not the reader.
+
+One prompt is a sample of one, so here is the census: **every GLB in the corpus, 2,313
+files across 23 models**, each read from the JSON chunk at the head of the file with a
+ranged HTTP request — about 32 KB per file instead of a 300 MB download, no geometry
+built, nothing written to disk, nothing kept.
+
+![Every download by thinness](figures/arena-flatness.svg)
+
+Thinness is the smallest bounding-box extent over the largest. A solid object sits near
+0.5: 2,296 of 2,313 files are above 1%, the median is **0.558**, and the bulk is between
+0.25 and 1. Seventeen files are under 1%:
+
+| files | model | thinness | triangles | what it is |
+| --- | --- | --- | --- | --- |
+| 16 | TRELLIS.2-4B | 0.001972–0.002664 | 4,704,698 total, median 296,915 | **a 1.0015-wide sheet, 0.002 deep**, for a barred owl, an owl on a wire, an ice-cream cone, a plant, a giraffe, an avocado, a baby penguin in a blue hat, a handpalm, a pharaoh |
+| 1 | Hunyuan3D-2.1 | 0.0091 | 40,000 | *a bloody mary cocktail* |
+
+Opened one by one, the sixteen are consistent rather than coincidental: twelve are exactly
+**1.0015 × 1.0015 × 0.002**, three are 0.69 or 0.94 tall at that same width and depth, and
+one is 1.0007 × 1.0008 × 0.0027. Different subjects, different heights, and one depth —
+**0.002**, in fifteen of the sixteen, to six decimals. The next thinnest TRELLIS.2-4B file
+is 0.0164, so this is not a tail of genuinely flat objects: it is a cluster with a gap on
+both sides of it, and the cluster is one model.
+
+Two things follow.
+
+1. **A fixed sheet is not a geometry failure; it is a mode of the pipeline.** 16 of this
+   model's 101 answers were made the same way: the triangles, all ~297,000 of them, went
+   into a plane 0.002 deep, whatever the subject. Whatever produced that — the
+   exporter, a texture-to-mesh path, a canonical-thumbnail branch — the file that
+   arrives is a canvas, and the questions this repository asks about topology, shells
+   and quad layout do not apply to it at all.
+2. **The leaderboard cannot see this, and is not supposed to.** Elo measures which
+   render a stranger preferred. A sheet renders; at one viewing angle, from the front,
+   plausibly. The mismatch is not a scoring error in the arena — it is the gap between
+   *looks right* and *is a mesh*, and it is the gap this repository measures.
+
+Re-run it yourself — the corpus is MIT, the reads are ranged, nothing is stored:
+
+    python scripts/arena_flatness.py --jsonl /tmp/flat.jsonl --out /tmp/flat.json
+
+What thinness cannot tell you: a poster, a relief and a broken export are the same
+number, and a thin part of a large object never moves the file's bounding box. The
+census says these files are two-dimensional; it does not say whether the model, the
+exporter or the corpus's conversion produced them, and from here that cannot be
+separated. It is also a measurement of the *file*, never of the vendor's best output.
 
 ## What this does not say
 

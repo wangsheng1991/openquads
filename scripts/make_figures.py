@@ -712,6 +712,105 @@ def figure_arena_budget(path: Path) -> None:
     path.write_text(_svg(width, height, "".join(body)))
 
 
+def figure_arena_flatness(path: Path) -> None:
+    """How flat the arena's downloads are: one histogram over all 2,313 GLBs.
+
+    Thinness is the smallest bounding-box extent over the largest, taken from each
+    file's declared POSITION bounds by ``scripts/arena_flatness.py`` — a ranged read
+    of the JSON chunk, never a download. The bin counts are that census, quoted as
+    it ran on 2026-12-01; nothing here is estimated from a sample.
+    """
+    edges = [0.001, 0.00158, 0.00251, 0.00398, 0.00631, 0.01, 0.0158, 0.0251,
+             0.0398, 0.0631, 0.1, 0.158, 0.251, 0.398, 0.631, 1.0]
+    counts = [0, 15, 1, 0, 1, 0, 3, 1, 2, 5, 13, 79, 372, 948, 873]
+    total = sum(counts)
+
+    width, height = 900.0, 664.0
+    left, top, plot_w, plot_h = 92.0, 214.0, 748.0, 236.0
+    lo, hi = 0.001, 1.0
+
+    def sx(value: float) -> float:
+        span = math.log10(hi) - math.log10(lo)
+        return left + (math.log10(max(value, lo)) - math.log10(lo)) / span * plot_w
+
+    # Log height, because the finding is a 16-file spike next to 948-file bins:
+    # on a linear axis the spike is invisible, and invisible is what it was before.
+    peak = max(counts)
+
+    def sy(count: int) -> float:
+        return top + plot_h - (math.log10(max(count, 1)) / math.log10(peak)) * plot_h
+
+    body = [
+        _text(48, 52, "Not every download is an object", size=24, weight="700"),
+        _text(48, 80, "Every GLB in the 3D Arena corpus — 2,313 files, 23 models — sorted by thinness: "
+                      "the smallest", size=13.5, fill=MUTED),
+        _text(48, 100, "bounding-box extent over the largest, read from each file's own header. Left to right is "
+                       "flat to solid.", size=13.5, fill=MUTED),
+        _text(48, 120, "The files at the far left are one model's 0.002-deep sheets — an owl, an avocado "
+                       "and a pharaoh,", size=13.5, fill=MUTED),
+        _text(48, 140, "cut to the same depth.", size=13.5, fill=MUTED),
+    ]
+
+    for tick, label in ((0.002, "0.002"), (0.01, "0.01"), (0.1, "0.1"), (1.0, "1")):
+        x = sx(tick)
+        body.append(f'<line x1="{x:.1f}" y1="{top:.1f}" x2="{x:.1f}" y2="{top + plot_h:.1f}" stroke="#eaeef2"/>')
+        body.append(_text(x, top + plot_h + 22, label, size=12, fill=MUTED, anchor="middle"))
+
+    for value in (1, 10, 100, 1000):
+        if value > peak:
+            continue
+        y = sy(value)
+        body.append(f'<line x1="{left:.1f}" y1="{y:.1f}" x2="{left + plot_w:.1f}" y2="{y:.1f}" stroke="#f0f3f6"/>')
+        body.append(_text(left - 10, y + 4, f"{value}", size=11, fill=MUTED, anchor="end"))
+
+    baseline = top + plot_h
+    body.append(f'<line x1="{left:.1f}" y1="{baseline:.1f}" x2="{left + plot_w:.1f}" y2="{baseline:.1f}" stroke="{FAINT}"/>')
+
+    for index, count in enumerate(counts):
+        if not count:
+            continue
+        x0, x1 = sx(edges[index]) + 1.0, sx(edges[index + 1]) - 1.0
+        sheet = index <= 2
+        colour = BAD if sheet else (ACCENT if count >= 300 else "#8c959f")
+        # A bin with one file has zero height on a log axis; three pixels keep it
+        # visible, which is the whole point of drawing the tail at all.
+        top_y = min(sy(count), baseline - 3.0)
+        body.append(
+            f'<rect x="{x0:.1f}" y="{top_y:.1f}" width="{max(2.0, x1 - x0):.1f}" '
+            f'height="{baseline - top_y:.1f}" rx="2" fill="{colour}" fill-opacity="0.9"/>'
+        )
+        if count >= 100 or sheet:
+            body.append(_text((x0 + x1) / 2, top_y - 6, f"{count:,}", size=11,
+                              fill=colour if sheet else MUTED, anchor="middle",
+                              weight="600" if sheet else "400"))
+
+    median = sx(0.558)
+    body.append(f'<line x1="{median:.1f}" y1="{top - 12:.1f}" x2="{median:.1f}" y2="{baseline:.1f}" '
+                f'stroke="{INK}" stroke-width="1.2" stroke-dasharray="4 4"/>')
+    body.append(_text(median + 10, top - 32, "median 0.558", size=12, fill=INK, weight="600"))
+
+    slab_x = sx(0.002)
+    body.append(f'<line x1="{slab_x:.1f}" y1="{top - 4:.1f}" x2="{sx(0.25):.1f}" y2="{top - 4:.1f}" '
+                f'stroke="{BAD}" stroke-width="1.2" stroke-dasharray="4 4"/>')
+    body.append(_text(slab_x, top - 14, "16 sheets, one model, one depth: 0.002", size=12,
+                      fill=BAD, weight="600"))
+
+    note = [
+        ("2,296 of 2,313 files are thicker than one percent of their own width; median 0.558.", INK),
+        ("17 are under 1%: 16 from TRELLIS.2-4B, and one cocktail glass from Hunyuan3D-2.1.", INK),
+        ("The 16 carry 4,704,698 triangles between them, median 296,915 each, fifteen of them", INK),
+        ("0.002 deep — twelve exactly 1.0015 × 1.0015, the rest cropped to the subject's height.", INK),
+    ]
+    y = baseline + 56
+    for line, colour in note:
+        body.append(_text(48, y, line, size=13, fill=colour))
+        y += 21
+    body.append(_text(48, height - 22, "Source: docs/ARENA-BASELINE.md · 3D Arena corpus (MIT) · "
+                                       "headers read, no geometry built, nothing kept.", size=12, fill=MUTED))
+    path.write_text(_svg(width, height, "".join(body)))
+    print(f"{path}: {total - sum(counts[:6])} of {total} files above 0.01")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=Path("docs/figures"))
@@ -724,6 +823,7 @@ def main(argv: list[str] | None = None) -> int:
     figure_noise_split(args.out / "noise-split.svg")
     figure_baseline_scatter(args.out / "squadgen-baseline.svg")
     figure_arena_budget(args.out / "arena-budget.svg")
+    figure_arena_flatness(args.out / "arena-flatness.svg")
     return 0
 
 
