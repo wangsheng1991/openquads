@@ -10,6 +10,7 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
 import make_figures  # noqa: E402
+import make_viewer  # noqa: E402
 from openquads.mesh import quad_cube, quad_grid  # noqa: E402
 
 
@@ -72,3 +73,30 @@ def test_baseline_scatter_carries_the_two_verdicts(tmp_path):
     text = (tmp_path / "base.svg").read_text()
     assert "Two cards, two verdicts" in text
     assert text.count("<circle") >= 10
+
+
+def test_viewer_bakes_one_self_contained_page(tmp_path):
+    out = tmp_path / "viewer.html"
+    assert make_viewer.main(["--out", str(out)]) == 0
+    html = out.read_text()
+    assert html.startswith("<!doctype html>")
+    assert "__DATA__" not in html and "__ANCHORS__" not in html, "template placeholders left unfilled"
+    assert "://" not in html, "the page must not load anything from a network"
+    for label in ["four nearest points", "centroid solver", "anchors (input)", "ground truth"]:
+        assert label in html
+
+
+def test_viewer_panels_reproduce_the_decoder_gap():
+    payload = make_viewer._payload()
+    assert [p["label"] for p in payload["panels"]] == ["four nearest points", "centroid solver"]
+    near, solved = payload["panels"]
+    # Proximity fails on the fold and leaves far more open edges than the truth owns.
+    assert near["recall"] == 0.0
+    assert near["openEdges"] > payload["stats"]["truthOpenEdges"]
+    # The centroid solver recovers every face and adds no boundary the truth lacks.
+    assert solved["recall"] == 1.0
+    assert solved["openEdges"] == payload["stats"]["truthOpenEdges"]
+    assert near["faceCount"] == solved["faceCount"] == payload["stats"]["faces"]
+    assert payload["stats"]["anchors"] > 0
+    # The README quotes the open-edge count, so it has to stay the baked one.
+    assert f"{near['openEdges']} open edges" in (_ROOT / "README.md").read_text()
