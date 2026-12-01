@@ -63,6 +63,9 @@ PAGE = """<!doctype html>
   button.on { background: #ddf4ff; border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .case { font-variant-numeric: tabular-nums; }
   .case .verdict { color: var(--muted); font-weight: 400; }
+  .case.held { border-style: dashed; }
+  .group { flex-basis: 100%; font-size: 12px; color: var(--muted); margin: 10px 0 2px; }
+  tr.subtotal td { font-weight: 600; border-top: 2px solid var(--line); background: #f6f8fa; }
   .case.bad .verdict { color: var(--bad); font-weight: 600; }
   .case.good .verdict { color: var(--good); font-weight: 600; }
   .note { padding: 6px 32px 0; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 92ch; }
@@ -95,12 +98,13 @@ PAGE = """<!doctype html>
 <body>
 <header>
   <h1>Orbit the evidence</h1>
-  <p class="lead">Of the <b>__CASES__ cases</b> on this page — all of them from this repository's
-  own synthetic corpus — <b>__TIE__</b> are ones where proximity already wins, and they stay in,
-  because a method that failed them would be broken; <b>__ZERO__</b> are ones where it recovers
-  nothing at all; and <b>__LOSE__</b> of them are a noise ladder where the solver loses too. Each
-  mesh is stripped of its faces and handed back as points — one per corner, one per face centroid.
-  Same points, same camera, two notions of what "those four" means.</p>
+  <p class="lead"><b>__CASES__ chosen cases</b> and <b>__HELD__ held-out assets</b> nobody
+  picked, all of them from this repository's own synthetic corpus. Each mesh is stripped of its
+  faces and handed back as points — one per corner, one per face centroid — and each panel has to
+  find its own faces again. Same points, same camera, two notions of what "those four" means. Of
+  the chosen ones, <b>__TIE__</b> are cases proximity already wins and that stay in, because a
+  method that failed them would be broken; <b>__ZERO__</b> are cases where it recovers nothing at
+  all; and <b>__LOSE__</b> of them are a noise ladder where the solver loses too.</p>
 </header>
 <div class="bar" id="cases"></div>
 <p class="note" id="note"></p>
@@ -257,6 +261,13 @@ DATA.cases.forEach((kase, index) => {
   const button = document.createElement('button');
   button.className = 'case ' + (kase.nearest === 0 ? 'bad' : 'good');
   button.innerHTML = `${kase.label} <span class="verdict">${kase.nearest.toFixed(2)} → ${kase.solved.toFixed(2)}</span>`;
+  if (kase.group === 'held') button.classList.add('held');
+  if (kase.group === 'held' && !caseBar.querySelector('.group')) {
+    const label = document.createElement('span');
+    label.className = 'group';
+    label.textContent = 'held out, not picked:';
+    caseBar.appendChild(label);
+  }
   button.title = kase.note.replace(/<[^>]+>/g, '');
   button.onclick = () => select(index);
   caseBar.appendChild(button);
@@ -286,7 +297,7 @@ function select(index) {
   Object.assign(state, CAMERA);
   const kase = DATA.cases[index];
   note.innerHTML = kase.note;
-  [...caseBar.children].forEach((b, i) => b.setAttribute('aria-pressed', i === index ? 'true' : 'false'));
+  [...caseBar.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', i === index ? 'true' : 'false'));
   canvases.forEach(({ cap }, i) => {
     const panel = kase.panels[i];
     const extra = panel.openEdges - kase.truthOpenEdges;
@@ -313,6 +324,17 @@ DATA.cases.forEach((kase, index) => {
   row.onclick = () => { select(index); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   tbody.appendChild(row);
 });
+
+if (DATA.heldOut) {
+  const held = DATA.heldOut;
+  const row = document.createElement('tr');
+  row.className = 'subtotal';
+  row.innerHTML =
+    `<td>held-out subtotal, ${held.count} assets</td><td>${held.faces}</td>` +
+    `<td>${held.nearest.toFixed(3)}</td><td>${held.solved.toFixed(3)}</td>` +
+    `<td class="verdict">not chosen for this page</td><td>—</td>`;
+  tbody.appendChild(row);
+}
 
 function render() {
   const kase = DATA.cases[current];
@@ -423,6 +445,28 @@ def _word(count: int) -> str:
     return _WORDS[count] if count < len(_WORDS) else str(count)
 
 
+def _held_out() -> list[dict]:
+    """The test corpus itself, unscored elsewhere: twelve assets, none picked here.
+
+    `corpus(seed=1)` is the same set `scripts/train_linker.py` evaluates on, so a
+    reader can regenerate these twelve with one command and compare.
+    """
+    specs = []
+    for asset in synth.corpus(seed=1, per_category=2):
+        specs.append(
+            dict(
+                label=asset.name,
+                category=asset.category,
+                held_out=True,
+                build=lambda mesh=asset.mesh: mesh,
+                note=f"<b>Held out: <code>{asset.name}</code></b>, straight from the 48-asset "
+                "test corpus (`seed 1`) — not chosen for this page. The whole corpus, with the "
+                "learner's column, is scored in docs/G2-DECODER.md.",
+            )
+        )
+    return specs
+
+
 def _verdict(near: float, solved: float) -> str:
     """One phrase per case, so the table can be read without the panels."""
     if near >= 0.999 and solved >= 0.999:
@@ -515,8 +559,23 @@ def _case(spec: dict) -> dict:
 
 @cache
 def _payload() -> dict:
-    """Eleven seconds of work; baked once and reused by the tests."""
-    return {"cases": [_case(spec) for spec in CASES]}
+    """Twelve seconds of work; baked once and reused by the tests."""
+    picked = [_case(spec) for spec in CASES]
+    held = [_case(spec) for spec in _held_out()]
+    for case in picked:
+        case["group"] = "picked"
+    for case in held:
+        case["group"] = "held"
+    faces = sum(case["faces"] for case in held)
+    return {
+        "cases": picked + held,
+        "heldOut": {
+            "count": len(held),
+            "faces": faces,
+            "nearest": sum(case["nearest"] * case["faces"] for case in held) / faces,
+            "solved": sum(case["solved"] * case["faces"] for case in held) / faces,
+        },
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -525,11 +584,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     payload = _payload()
     cases = payload["cases"]
+    chosen = [c for c in cases if c["group"] == "picked"]
     counts = {
-        "__CASES__": str(len(cases)),
-        "__TIE__": _word(sum(1 for c in cases if c["nearest"] >= 0.999)),
-        "__ZERO__": _word(sum(1 for c in cases if c["nearest"] == 0.0)),
-        "__LOSE__": _word(sum(1 for c in cases if c["solved"] < 0.999)),
+        "__CASES__": str(len(chosen)),
+        "__HELD__": str(payload["heldOut"]["count"]),
+        "__TIE__": _word(sum(1 for c in chosen if c["nearest"] >= 0.999)),
+        "__ZERO__": _word(sum(1 for c in chosen if c["nearest"] == 0.0)),
+        "__LOSE__": _word(sum(1 for c in chosen if c["solved"] < 0.999)),
     }
     html = PAGE.replace("__DATA__", json.dumps(payload, separators=(",", ":")))
     for token, value in counts.items():

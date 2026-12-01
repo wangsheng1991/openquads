@@ -12,12 +12,12 @@ connectivity — and every number on this page is reproducible from this reposit
 
 ![Connectivity from points: what the decoder receives, what proximity does with it, what the centroid constraint does with it](docs/figures/results-grid.svg)
 
-**Orbit it yourself →** [ten cases, one camera, both arms](https://wangsheng1991.github.io/openquads/viewer.html)
+**Orbit it yourself →** [ten chosen cases + twelve held-out assets, one camera, both arms](https://wangsheng1991.github.io/openquads/viewer.html)
 — the four families where proximity already wins and stays in the list, the fold at
 200 and at 1,922 faces (it recovers **nothing** either time, while the centroid
-solver recovers everything), and a noise ladder where the solver goes 0.96 → 0.54 →
-0.07. Nothing is loaded from a network, so `docs/viewer.html` works opened straight
-from disk as well.
+solver recovers everything), a noise ladder where the solver goes 0.96 → 0.54 → 0.07,
+and an unselected dozen from the test corpus that lands on the same numbers. Nothing
+is loaded from a network, so `docs/viewer.html` works opened straight from disk.
 
 ## Highlights
 

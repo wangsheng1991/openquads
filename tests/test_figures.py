@@ -121,3 +121,13 @@ def test_viewer_publishes_the_noise_ladder_it_loses():
         ]
         if case["solved"] == 1.0:
             assert case["panels"][1]["openEdges"] == case["truthOpenEdges"], case["label"]
+
+
+def test_viewer_carries_the_unselected_dozen():
+    """The held-out group is the rebuttal to "you picked the cases"."""
+    payload = make_viewer._payload()
+    held = [case for case in payload["cases"] if case["group"] == "held"]
+    assert payload["heldOut"]["count"] == len(held) == 12
+    assert all("not chosen for this page" in case["note"] for case in held)
+    assert payload["heldOut"]["solved"] == 1.0
+    assert payload["heldOut"]["nearest"] < 0.8, payload["heldOut"]
