@@ -1,23 +1,41 @@
 # OpenQuads
 
-![OpenQuads — quad meshes measured in public](docs/figures/hero.svg)
+OpenQuads measures quad meshes the way a studio would, and publishes what the
+commercial image-to-3D APIs leave out: how much an artist still has to fix. It is
+the open path to the quad half of those pipelines — given points, it rebuilds the
+connectivity — and every number on this page is reproducible from this repository.
 
-![ci](https://github.com/wangsheng1991/openquads/actions/workflows/ci.yml/badge.svg)
-![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)
-![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)
-![deps](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
+<a href="docs/BENCHMARK.md"><img src="https://img.shields.io/badge/Read%20the%20scorecard-0969da?style=for-the-badge" alt="Scorecard"></a>
+<a href="docs/G2-DECODER.md"><img src="https://img.shields.io/badge/Decoder%20experiment-1a7f37?style=for-the-badge" alt="Decoder experiment"></a>
+<a href="docs/SQUADGEN-BASELINE.md"><img src="https://img.shields.io/badge/Baseline%3A%20SQuadGen-8250df?style=for-the-badge" alt="Baseline"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-555?style=for-the-badge" alt="License"></a>
 
-**The open alternative to commercial image-to-3D APIs — judged on the one number
-they do not publish: how much an artist still has to fix.**
+![Connectivity from points: what the decoder receives, what proximity does with it, what the centroid constraint does with it](docs/figures/results-grid.svg)
 
-OpenQuads is a research project with a published scorecard. It aims at one
-specific claim, and it refuses to make any other:
+## Highlights
+
+- **Recovers connectivity from points alone.** Throw away a quad mesh's faces and
+  hand back one point per corner plus one per face centroid: **1.000 face recall**
+  on the stress rig, **0.950** on a 13,764-quad artist layout. No model, no GPU —
+  a geometric objective, ~3 s per 2,000 faces on one core.
+- **Measures what the vendors don't.** Four pillars — topology, geometry,
+  editability, texture — scored per asset, with the losses left in the table. The
+  composite is never published without its pillars beside it.
+- **Zero runtime dependencies.** Stdlib only, `pip install -e .`, the whole suite
+  runs in about a second, CI on Python 3.10–3.13. The report generator, the figures and the
+  renderer are all in this repository.
+- **Ships its failures.** Two of twelve baseline runs crashed and are in the
+  [baseline report](docs/SQUADGEN-BASELINE.md); two published claims were withdrawn
+  after measurement and are in the [decoder log](docs/G2-DECODER.md). A benchmark
+  that only prints its wins is worth nothing.
+- **Every figure regenerates** with `python scripts/make_figures.py` — no
+  third-party asset is shipped to make a picture, which is what
+  [docs/COMPLIANCE.md](docs/COMPLIANCE.md) §4 requires.
+
+The claim this project aims at, and refuses to make before the evidence exists:
 
 > At the same face budget, a quad mesh produced by this project needs *less
 > artist repair time* than the mesh a commercial image-to-3D API returns.
-
-Everything here exists to test that claim in public — starting with the part
-nobody in the open-source 3D ecosystem publishes: **how you measure it.**
 
 The name is the positioning, in the `OpenSora` / `OpenLLaMA` sense: quad meshes
 are the feature commercial APIs charge for, so here is the open path to them —

@@ -48,7 +48,10 @@ def test_pipeline_figure_is_written_with_the_claim_it_makes(tmp_path):
 def test_every_figure_the_docs_reference_exists():
     missing = []
     for page in [(_ROOT / "README.md"), *sorted((_ROOT / "docs").glob("*.md"))]:
-        for target in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", page.read_text()):
+        text = page.read_text()
+        targets = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", text)
+        targets += re.findall(r'<img[^>]+src="([^"]+)"', text)
+        for target in targets:
             if target.startswith("http"):
                 continue
             if not (page.parent / target).exists():
@@ -56,16 +59,12 @@ def test_every_figure_the_docs_reference_exists():
     assert missing == []
 
 
-def test_hero_states_the_test_count_that_is_actually_on_disk(tmp_path):
-    make_figures.figure_hero(tmp_path / "hero.svg")
-    text = (tmp_path / "hero.svg").read_text()
-    assert f"{make_figures._test_count()} TESTS" in text
-    assert make_figures._test_count() == sum(
-        1
-        for path in (_ROOT / "tests").glob("test_*.py")
-        for line in path.read_text().splitlines()
-        if line.startswith("def test_")
-    )
+def test_results_grid_shows_both_outcomes(tmp_path):
+    make_figures.figure_results_grid(tmp_path / "grid.svg")
+    text = (tmp_path / "grid.svg").read_text()
+    assert "recall 0.000" in text
+    assert "recall 1.000" in text
+    assert text.count("<polygon") > 20
 
 
 def test_baseline_scatter_carries_the_two_verdicts(tmp_path):

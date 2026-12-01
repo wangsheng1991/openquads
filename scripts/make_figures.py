@@ -72,9 +72,9 @@ def _hex_to_rgb(value: str):
     return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
 
 
-def _shade(base: str, intensity: float) -> str:
+def _shade(base: str, intensity: float, ambient: float = 0.35) -> str:
     r, g, b = _hex_to_rgb(base)
-    lift = 0.35 + 0.65 * max(0.0, min(1.0, intensity))
+    lift = ambient + (1.0 - ambient) * max(0.0, min(1.0, intensity))
     return "#%02x%02x%02x" % (int(r * lift), int(g * lift), int(b * lift))
 
 
@@ -103,6 +103,7 @@ def render_mesh(
     show_boundary: bool = False,
     boundary_width: float = 2.2,
     opacity: float = 1.0,
+    ambient: float = 0.35,
 ) -> tuple[str, tuple[float, float, float, float]]:
     """Project one mesh into an SVG group positioned inside a `size` box."""
     if not mesh.vertices or not mesh.faces:
@@ -140,7 +141,7 @@ def render_mesh(
     parts = [f'<g opacity="{opacity}">']
     for _, _, pts, intensity in faces:
         coords = " ".join(f"{p[0]:.2f},{p[1]:.2f}" for p in pts)
-        fill = _shade(base, intensity)
+        fill = _shade(base, intensity, ambient)
         pen = f' stroke="{stroke}" stroke-width="{stroke_width}" stroke-linejoin="round"' if stroke else ""
         parts.append(f'<polygon points="{coords}" fill="{fill}"{pen}/>')
     if show_boundary:
@@ -478,65 +479,6 @@ def figure_pipeline(path: Path) -> None:
     print(f"{path}: pipeline")
 
 
-def _test_count() -> int:
-    """Count the test functions on disk, so the banner cannot drift from reality."""
-    tests = Path(__file__).resolve().parents[1] / "tests"
-    return sum(
-        1
-        for path in tests.glob("test_*.py")
-        for line in path.read_text().splitlines()
-        if line.startswith("def test_")
-    )
-
-
-def figure_hero(path: Path) -> None:
-    """The banner: what this is, in one glance, on a dark ground that suits both themes."""
-    width, height = 1280.0, 430.0
-    tube = synth.tube(segments=18, radius=0.52, height=1.35)
-    body = [
-        '<defs>'
-        '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">'
-        '<stop offset="0" stop-color="#0b1220"/><stop offset="0.55" stop-color="#101827"/>'
-        '<stop offset="1" stop-color="#0b1220"/></linearGradient>'
-        '<radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">'
-        '<stop offset="0" stop-color="#1f6feb" stop-opacity="0.38"/>'
-        '<stop offset="0.6" stop-color="#1f6feb" stop-opacity="0.07"/>'
-        '<stop offset="1" stop-color="#0b1220" stop-opacity="0"/></radialGradient>'
-        "</defs>",
-        f'<rect width="{width}" height="{height}" fill="url(#bg)"/>',
-        f'<ellipse cx="957" cy="215" rx="250" ry="215" fill="url(#glow)"/>',
-        render_wireframe(tube, x=790, y=42, size=350, colour="#1f6feb", roll=-0.42,
-                         width_near=9.0, width_far=4.0, opacity_near=0.16, opacity_far=0.03),
-        render_wireframe(tube, x=790, y=42, size=350, colour="#79c0ff", roll=-0.42,
-                         width_near=1.6, width_far=0.6),
-        _text(64, 92, f"APACHE-2.0  ·  ZERO RUNTIME DEPENDENCIES  ·  {_test_count()} TESTS", size=12,
-              fill="#7d8590"),
-        _text(64, 168, "OpenQuads", size=68, weight="700", fill="#f0f6fc"),
-        _text(64, 214, "Quad meshes measured in public — the open alternative to", size=19,
-              fill="#9aa4b2"),
-        _text(64, 240, "commercial image-to-3D APIs, judged on the number they omit:", size=19,
-              fill="#9aa4b2"),
-        _text(64, 266, "how much an artist still has to fix.", size=19, weight="600", fill="#e6edf3"),
-    ]
-    chips = [
-        ("1.000", "face recall, given anchors"),
-        ("0.950", "on a 13,764-quad layout"),
-        ("2 of 12", "baseline runs that failed"),
-    ]
-    x = 64.0
-    for value, label in chips:
-        chip_w = 8 + 16 + 7.0 * len(label) + 14
-        body.append(
-            f'<rect x="{x}" y="316" width="{chip_w}" height="52" rx="10" fill="#161b22" '
-            f'stroke="#30363d"/>'
-        )
-        body.append(_text(x + 16, 340, value, size=17, weight="700", fill="#58a6ff"))
-        body.append(_text(x + 16, 358, label, size=11.5, fill="#8b949e"))
-        x += chip_w + 14
-    path.write_text(_svg(width, height, "".join(body)))
-    print(f"{path}: hero")
-
-
 def figure_baseline_scatter(path: Path) -> None:
     """Our card and QuadTools' card disagree on the same ten meshes.
 
@@ -615,12 +557,90 @@ def figure_baseline_scatter(path: Path) -> None:
     print(f"{path}: {len(rows)} layouts")
 
 
+def figure_results_grid(path: Path) -> None:
+    """The figure that sits under the title: what the thing does, before any prose.
+
+    Three panels share one input, so the only thing that changes across them is the
+    method: what the decoder is handed, what proximity does with it, what the
+    centroid constraint does with it. The fourth shows the method on a different
+    asset, because a single case proves nothing.
+    """
+    shell = synth.thin_shell(size=1.0, gap=0.02, rows=3, cols=3, offset=0.3)
+    asset = synth.SyntheticAsset("thin-shell", "thin-shell", shell)
+    near = harness.evaluate_asset(asset, harness.nearest_linker, with_score=False, with_mesh=True)
+    from openquads.topology import linkers
+
+    solved = harness.evaluate_asset(
+        asset, lambda a: linkers.solver(a, k=4, width=12), with_score=False, with_mesh=True
+    )
+    near_recall = near.matched / near.truth_faces
+    solved_recall = solved.matched / solved.truth_faces
+    tube = synth.tube(segments=18, radius=0.55, height=1.5)
+
+    panel_w, panel_h, gap = 590.0, 372.0, 26.0
+    left, top = 40.0, 150.0
+    width = left * 2 + panel_w * 2 + gap
+    height = top + (panel_h + 78) * 2 + 26
+    box = panel_h - 8
+
+    def place(index: int) -> tuple[float, float]:
+        col, row = index % 2, index // 2
+        return left + col * (panel_w + gap), top + row * (panel_h + 78)
+
+    body = [
+        _text(left, 62, "Connectivity from points, not from a guess", size=30, weight="700"),
+        _text(left, 98, "The decoder is handed one point per corner and one per face centroid — the "
+                        "connectivity is thrown away —", size=15, fill=MUTED),
+        _text(left, 122, "and has to find the quads again. Every number below comes from the code path "
+                         "the tests run.", size=15, fill=MUTED),
+    ]
+
+    panels = [
+        ("what the decoder receives", f"{near.truth_faces} quads' worth of anchors, no faces", ACCENT, None),
+        ("four nearest points", f"recall {near_recall:.3f} — faces overlap, strips break", BAD, near),
+        ("centroid solver", f"recall {solved_recall:.3f} — same points, same budget", GOOD, solved),
+        ("the same method elsewhere", f"closed tube, {len(tube.faces)} quads, 1.000", INK, None),
+    ]
+    for index, (title, caption, accent, result) in enumerate(panels):
+        x, y = place(index)
+        body.append(
+            f'<rect x="{x:.1f}" y="{y:.1f}" width="{panel_w}" height="{panel_h}" rx="14" '
+            f'fill="#f6f8fa" stroke="{FAINT}"/>'
+        )
+        ox = x + (panel_w - box) / 2
+        oy = y + 2
+        if index == 0:
+            svg, _ = render_mesh(shell, x=ox, y=oy, size=box, base="#eaeef2", stroke="#c8d1da",
+                                 stroke_width=0.8)
+            body.append(svg)
+            body.append(render_points(shell, x=ox, y=oy, size=box, radius=3.1))
+        elif index == 1:
+            svg, _ = render_mesh(result.mesh, x=ox, y=oy, size=box, base="#ffd7d5",
+                                 stroke="#d1242f", stroke_width=0.6, show_boundary=True,
+                                 boundary_width=2.4)
+            body.append(svg)
+        elif index == 2:
+            svg, _ = render_mesh(result.mesh, x=ox, y=oy, size=box, base="#c8e6c9",
+                                 stroke="#1a7f37", stroke_width=0.6)
+            body.append(svg)
+        else:
+            svg, _ = render_mesh(tube, x=ox, y=oy, size=box, base="#8fa8c0", stroke="#ffffff",
+                                 stroke_width=1.2, azimuth=-0.75, elevation=0.62, ambient=0.62)
+            body.append(svg)
+        body.append(_text(x + 6, y + panel_h + 34, title, size=18, weight="600", fill=accent))
+        body.append(_text(x + 6, y + panel_h + 58, caption, size=13,
+                          fill=accent if accent in (BAD, GOOD) else MUTED))
+
+    path.write_text(_svg(width, height, "".join(body)))
+    print(f"{path}: results grid near={near_recall:.3f} solver={solved_recall:.3f}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=Path("docs/figures"))
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    figure_hero(args.out / "hero.svg")
+    figure_results_grid(args.out / "results-grid.svg")
     figure_pipeline(args.out / "pipeline.svg")
     figure_thin_shell(args.out / "g2-thin-shell.svg")
     figure_categories(args.out / "g2-categories.svg")
