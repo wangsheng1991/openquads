@@ -16,6 +16,7 @@ import random
 from dataclasses import dataclass
 
 from .. import score as scorecard
+from ..mesh import Mesh
 from . import linkers
 from .anchors import extract, perturb, shuffled_copy
 from .assemble import assemble
@@ -33,6 +34,9 @@ class AssetResult:
     winding_conflicts: int
     composite: float | None
     rejected: dict[str, int]
+    # The assembled mesh, only when the caller asked to keep it: scoring a rebuild
+    # is what turns "97% of faces came back" into a number a reader can compare.
+    mesh: Mesh | None = None
 
 
 def _compare(predicted, truth) -> tuple[int, int, int]:
@@ -55,6 +59,7 @@ def evaluate_asset(
     sigma: float = 0.0,
     spurious: int = 0,
     with_score: bool = True,
+    with_mesh: bool = False,
 ) -> AssetResult:
     rng = random.Random(seed)
     anchors = extract(asset.mesh, category=asset.category, name=asset.name)
@@ -77,6 +82,7 @@ def evaluate_asset(
         winding_conflicts=assembly.winding_conflicts,
         composite=composite,
         rejected=assembly.rejected,
+        mesh=assembly.mesh if with_mesh else None,
     )
 
 

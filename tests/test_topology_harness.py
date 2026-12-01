@@ -34,3 +34,15 @@ def test_markdown_has_the_headline_numbers():
     assert "# G2 link probe" in text
     assert "| category |" in text
     assert "**all**" in text
+
+
+def test_with_mesh_hands_back_what_the_linker_built():
+    asset = synth.SyntheticAsset("flat", "flat", synth.grid_plane(2, 2))
+    result = harness.evaluate_asset(
+        asset, harness.nearest_linker, with_score=False, with_mesh=True
+    )
+    assert result.mesh is not None
+    assert len(result.mesh.faces) == result.built_faces
+
+    lean = harness.evaluate_asset(asset, harness.nearest_linker, with_score=False)
+    assert lean.mesh is None

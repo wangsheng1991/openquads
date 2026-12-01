@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from openquads.mesh import Mesh, read_mesh  # noqa: E402
+from openquads.mesh import Mesh, read_mesh, write_mesh  # noqa: E402
 from openquads.topology.assemble import assemble  # noqa: E402
 from openquads.topology import harness  # noqa: E402
 
@@ -66,6 +66,7 @@ def report(
     decoys: int = 0,
     noise_rel: str = "edge",
     noise_mode: str = "independent",
+    export: Path | None = None,
 ) -> dict:
     mesh = read_mesh(path)
     total_faces = len(mesh.faces)
@@ -134,7 +135,18 @@ def report(
 
     for label, linker in (("nearest", harness.nearest_linker), ("solver", solver_linker)):
         start = time.time()
-        result = harness.evaluate_asset(asset, linker, sigma=sigma, spurious=decoys, with_score=False)
+        result = harness.evaluate_asset(
+            asset,
+            linker,
+            sigma=sigma,
+            spurious=decoys,
+            with_score=False,
+            with_mesh=label == "solver" and export is not None,
+        )
+        if label == "solver" and result.mesh is not None:
+            target = Path(export) / f"{path.stem}_solver.obj"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write_mesh(result.mesh, target)
         rows[label] = {
             "recall": round(result.matched / result.truth_faces, 4) if result.truth_faces else 0.0,
             "matched": result.matched,
@@ -183,6 +195,12 @@ def main(argv: list[str] | None = None) -> int:
         "the perturbed vertices, so the mean constraint still holds exactly",
     )
     parser.add_argument("--decoys", type=int, default=0, help="extra unrelated points per asset")
+    parser.add_argument(
+        "--export",
+        type=Path,
+        default=None,
+        help="write each solver rebuild as <asset>_solver.obj here, so the card can score it",
+    )
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -205,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
             decoys=args.decoys,
             noise_rel=args.noise_rel,
             noise_mode=args.noise_mode,
+            export=args.export,
         )
         near = info["arms"]["nearest"]
         solved = info["arms"]["solver"]

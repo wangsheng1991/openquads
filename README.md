@@ -148,8 +148,11 @@ Being explicit, because a benchmark project that hides its gaps is worthless:
   the solver's 1.000 on 192 varied assets, and both are trained and tested on the
   same six procedural families — so it measures capacity, not transfer. Real scans
   are G3 work; the numbers are in [docs/G2-DECODER.md](docs/G2-DECODER.md).
-- **No published comparison numbers.** The table above is the *shape* of a
-  report; real rows require baseline exports on the same corpus.
+- **No published comparison numbers against a commercial API.** The table above is
+  the *shape* of a report; those rows need baseline exports under a licence that
+  allows it. What does exist is a measured open baseline: SQuadGen run end to end on
+  six meshes with two seeds each, scored by this card, with the two layouts where its
+  extractor crashed left in the table — [docs/SQUADGEN-BASELINE.md](docs/SQUADGEN-BASELINE.md).
 
 ## Prior art and credits
 
