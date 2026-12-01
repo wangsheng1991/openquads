@@ -106,26 +106,44 @@ def perturb(
     sigma: float = 0.0,
     spurious: int = 0,
     drop_vertices: float = 0.0,
+    target: str = "both",
 ) -> Anchors:
     """Add positional noise, extra unrelated points, or remove vertices.
 
     A dropped vertex invalidates every face that used it; those faces are removed
     from the truth rather than scored as misses, because no linker could recover
     a face whose corners are not in the input.
+
+    ``target`` says which half of the input carries the error, which is the
+    question that decides where a training budget goes: a generator that places
+    vertices badly and one that places centroids badly fail the same linker for
+    different reasons. ``"both"`` perturbs vertices at ``sigma`` and centroids at
+    half of it — a centroid is an average of four corners, so it inherits a
+    smaller error than the corners themselves. ``"vertices"`` and ``"centroids"``
+    leave the other half exact.
     """
+    if target not in {"both", "vertices", "centroids"}:
+        raise ValueError(f"unknown noise target {target!r}")
+    point_sigma = sigma if target in {"both", "vertices"} else 0.0
+    if target == "both":
+        centroid_sigma = sigma * 0.5
+    elif target == "centroids":
+        centroid_sigma = sigma
+    else:
+        centroid_sigma = 0.0
     points = [
         (
-            p[0] + _gauss(rng, sigma),
-            p[1] + _gauss(rng, sigma),
-            p[2] + _gauss(rng, sigma),
+            p[0] + _gauss(rng, point_sigma),
+            p[1] + _gauss(rng, point_sigma),
+            p[2] + _gauss(rng, point_sigma),
         )
         for p in anchors.points
     ]
     centroids = [
         (
-            c[0] + _gauss(rng, sigma * 0.5),
-            c[1] + _gauss(rng, sigma * 0.5),
-            c[2] + _gauss(rng, sigma * 0.5),
+            c[0] + _gauss(rng, centroid_sigma),
+            c[1] + _gauss(rng, centroid_sigma),
+            c[2] + _gauss(rng, centroid_sigma),
         )
         for c in anchors.centroids
     ]

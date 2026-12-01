@@ -66,6 +66,7 @@ def report(
     decoys: int = 0,
     noise_rel: str = "edge",
     noise_mode: str = "independent",
+    noise_target: str = "both",
     export: Path | None = None,
 ) -> dict:
     mesh = read_mesh(path)
@@ -129,6 +130,7 @@ def report(
             "quad_ratio": round(quads / total_faces, 4) if total_faces else 0.0,
             "scored_faces": len(asset.mesh.faces),
             "sigma": round(sigma, 5),
+            "noise_target": noise_target,
             "decoys": decoys,
             "arms": rows,
         }
@@ -142,6 +144,7 @@ def report(
             spurious=decoys,
             with_score=False,
             with_mesh=label == "solver" and export is not None,
+            noise_target=noise_target,
         )
         if label == "solver" and result.mesh is not None:
             target = Path(export) / f"{path.stem}_solver.obj"
@@ -162,6 +165,7 @@ def report(
         "quad_ratio": round(quads / total_faces, 4) if total_faces else 0.0,
         "scored_faces": len(asset.mesh.faces),
         "sigma": round(sigma, 5),
+        "noise_target": noise_target,
         "decoys": decoys,
         "arms": rows,
     }
@@ -194,6 +198,13 @@ def main(argv: list[str] | None = None) -> int:
         "generator that predicts both does); consistent: centroids are recomputed from "
         "the perturbed vertices, so the mean constraint still holds exactly",
     )
+    parser.add_argument(
+        "--noise-target",
+        choices=("both", "vertices", "centroids"),
+        default="both",
+        help="which half of the input carries the noise: vertices, centroids, or both "
+        "(ignored with --noise-mode consistent, where centroids are recomputed)",
+    )
     parser.add_argument("--decoys", type=int, default=0, help="extra unrelated points per asset")
     parser.add_argument(
         "--export",
@@ -223,13 +234,14 @@ def main(argv: list[str] | None = None) -> int:
             decoys=args.decoys,
             noise_rel=args.noise_rel,
             noise_mode=args.noise_mode,
+            noise_target=args.noise_target,
             export=args.export,
         )
         near = info["arms"]["nearest"]
         solved = info["arms"]["solver"]
         lines.append(
             f"| {info['asset']} | {info['faces']} | {info['quad_ratio']:.2f} | {info['scored_faces']} | "
-        f"σ={info['sigma']} ({args.noise_rel}, {args.noise_mode}) | "
+        f"σ={info['sigma']} ({args.noise_rel}, {args.noise_mode}, {args.noise_target}) | "
             f"{near['recall']:.3f} ({near['matched']}/{near['truth']}) | "
             f"{solved['recall']:.3f} ({solved['matched']}/{solved['truth']}) | {solved['seconds']} |"
         )

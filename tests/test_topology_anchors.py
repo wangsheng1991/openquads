@@ -86,3 +86,44 @@ def test_shuffle_keeps_the_truth_consistent():
         frozenset(shuffled.points[i] for i in face) for face in shuffled.truth
     }
     assert before == after
+
+
+def _two_face_anchors():
+    from openquads.mesh import quad_grid
+
+    from openquads.topology.anchors import extract
+
+    return extract(quad_grid(rows=2, cols=2))
+
+
+def test_vertices_only_noise_leaves_centroids_exact():
+    import random
+
+    from openquads.topology.anchors import perturb
+
+    base = _two_face_anchors()
+    moved = perturb(base, random.Random(0), sigma=0.05, target="vertices")
+    assert moved.points != base.points
+    assert moved.centroids == base.centroids
+
+
+def test_centroids_only_noise_leaves_vertices_exact():
+    import random
+
+    from openquads.topology.anchors import perturb
+
+    base = _two_face_anchors()
+    moved = perturb(base, random.Random(0), sigma=0.05, target="centroids")
+    assert moved.points == base.points
+    assert moved.centroids != base.centroids
+
+
+def test_unknown_noise_target_is_rejected():
+    import random
+
+    import pytest
+
+    from openquads.topology.anchors import perturb
+
+    with pytest.raises(ValueError):
+        perturb(_two_face_anchors(), random.Random(0), sigma=0.01, target="normals")

@@ -92,6 +92,44 @@ For G3 this sets the bar: upstream vertex error must stay near **1–2% of the m
 edge**, or the decoder starts losing faces faster than the generator's own
 geometry error would suggest.
 
+## Which half of the input hurts
+
+The anchors carry two independent predictions: where the vertices are, and where
+the face centroids are. A generator can be good at one and bad at the other, and
+the two failures reach the linker by different routes — a misplaced corner breaks
+its own faces, a misplaced centroid corrupts the objective that picks the four
+corners in the first place. Separating them says where the next training budget
+belongs.
+
+Same σ on whichever half is being blamed, the other half exact, seed fixed, width
+12 (`--noise-target vertices|centroids|both`):
+
+| asset | faces | σ | vertices only | centroids only | both |
+| --- | ---: | --- | ---: | ---: | ---: |
+| `duck` (artist) | 2,144 | 1% | 0.9991 | 0.9995 | 0.9991 |
+| `duck` (artist) | 2,144 | 2% | 0.9977 | 0.9818 | 0.9935 |
+| artist layout | 13,764 | 1% | **0.9121** | 0.8624 | 0.8888 |
+| artist layout | 13,764 | 2% | **0.8179** | 0.7653 | 0.7603 |
+| SQuadGen `blockLP` s1 | 5,376 | 1% | 1.0000 | 0.9996 | 1.0000 |
+| SQuadGen `blockLP` s1 | 5,376 | 2% | 0.9994 | 0.9942 | 0.9980 |
+| SQuadGen `3_holes` s1 | 2,048 | 1% | **0.7451** | 0.7046 | 0.7290 |
+| SQuadGen `3_holes` s1 | 2,048 | 2% | **0.6797** | 0.6201 | 0.6333 |
+
+1. **Centroid error costs 4–6 points more than the same error on vertices**, on
+   every asset that still has headroom. On the dense artist layout at 2% it is
+   0.765 against 0.818; on the small irregular layout at 2% it is 0.620 against
+   0.680. Assets that are already saturated (`blockLP` at 1.000, the duck at
+   0.999) do not separate them — there is nothing left to lose.
+2. **The `both` column is not the sum.** It sits between the two arms because
+   `both` gives centroids half the error: a centroid is the mean of four corners,
+   so it inherits a smaller error than the corners it is the mean of. Read the
+   three columns as "who is to blame", not as an additive budget.
+3. **What this does not say.** It measures positional error on a layout that is
+   already correct. It is not evidence about whether a *generator's* points — as
+   opposed to a perturbed artist's — admit a clean quad flow. A layout whose
+   vertices sit on the right surface but wrong for loops fails for a reason no
+   noise model reproduces.
+
 ## What this changes
 
 - **The claim now has real-asset evidence**: with given anchors, 100% of a
@@ -108,8 +146,10 @@ geometry error would suggest.
 - **Two assets, one source family.** Both come from research repositories built
   for a quad-layout paper. Neither is a consumer image-to-3D output, which is the
   distribution that matters.
-- **No noise yet.** These are artist-clean anchors. The synthetic σ = 0.02 result
-  (thin shell 0.632) is the warning about what generator error will do.
+- **No generator-placed vertices.** Every arm here perturbs a layout a human or
+  SQuadGen already laid out. Nothing yet feeds points from a V-Flow stage
+  (LATO.2) or a point generator and asks whether *those* points carry a clean
+  quad flow — the question that decides the next training budget.
 - **No triangles.** Both assets are all quads; mixed meshes are untested here.
 
 ## Reproduce
@@ -118,4 +158,5 @@ geometry error would suggest.
 python scripts/g2_real.py path/to/asset.ply                  # width 12, default
 python scripts/g2_real.py path/to/asset.ply --width 8
 python scripts/g2_real.py path/to/asset.ply --limit 3000
+python scripts/g2_real.py path/to/asset.ply --noise 0.01 --noise-target centroids
 ```

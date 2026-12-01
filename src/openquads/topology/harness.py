@@ -60,12 +60,13 @@ def evaluate_asset(
     spurious: int = 0,
     with_score: bool = True,
     with_mesh: bool = False,
+    noise_target: str = "both",
 ) -> AssetResult:
     rng = random.Random(seed)
     anchors = extract(asset.mesh, category=asset.category, name=asset.name)
     anchors = shuffled_copy(anchors, rng)
     if sigma or spurious:
-        anchors = perturb(anchors, rng, sigma=sigma, spurious=spurious)
+        anchors = perturb(anchors, rng, sigma=sigma, spurious=spurious, target=noise_target)
     candidates = linker(anchors)
     assembly = assemble(list(anchors.points), candidates)
     matched, extras, truth_count = _compare(assembly.mesh.faces, anchors.truth)
