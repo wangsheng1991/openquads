@@ -26,6 +26,8 @@ This is not a leaderboard re-run. Elo already exists. This is a measurement of t
 
 ## Measured (2026-12-01)
 
+![Ten models, the same three prompts: triangle budgets from 12,664 to 1,882,532](figures/arena-budget.svg)
+
 | model | files | triangles, median (min–max) | boundary edges | non-manifold | shells |
 | --- | --- | --- | --- | --- | --- |
 | Meshy-5 | 3 | 87,808 (69,844–93,980) | 0 | 0 | 3 |

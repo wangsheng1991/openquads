@@ -635,6 +635,83 @@ def figure_results_grid(path: Path) -> None:
     print(f"{path}: results grid near={near_recall:.3f} solver={solved_recall:.3f}")
 
 
+def figure_arena_budget(path: Path) -> None:
+    """Triangle budgets of the arena downloads, on a log axis.
+
+    The numbers are the published rows of docs/ARENA-BASELINE.md — ten models, the
+    same three prompts each. The files themselves are not in this repository.
+    """
+    rows = [
+        ("TRELLIS", 12_664, 11_028, 40_738),
+        ("Hunyuan3D-2", 40_000, 40_000, 40_000),
+        ("Hunyuan3D-2.1", 40_000, 40_000, 40_000),
+        ("InstantMesh", 70_032, 56_932, 151_556),
+        ("Meshy-5", 87_808, 69_844, 93_980),
+        ("TRELLIS.2-4B", 283_855, 280_490, 289_032),
+        ("Meshy-6", 298_829, 296_021, 299_720),
+        ("Hi3DGen", 832_220, 470_364, 1_313_828),
+        ("TripoSG", 1_782_080, 1_525_648, 2_762_652),
+        ("Meshy-7", 1_882_532, 1_292_154, 1_941_932),
+    ]
+    width, height = 900.0, 648.0
+    left, top, plot_w = 150.0, 168.0, 640.0
+    row_h = 34.0
+    lo, hi = 10_000.0, 3_000_000.0
+
+    def sx(value: float) -> float:
+        return left + (math.log10(max(value, lo)) - math.log10(lo)) / (math.log10(hi) - math.log10(lo)) * plot_w
+
+    body = [
+        _text(48, 52, "What the same three prompts come back as", size=24, weight="700"),
+        _text(48, 80, "Ten models in the public 3D Arena corpus, three prompts each, measured from "
+                      "the downloaded", size=13.5, fill=MUTED),
+        _text(48, 100, "file. Bar is the median of three; the whisker is the min–max. Log axis — "
+                       "a linear one would", size=13.5, fill=MUTED),
+        _text(48, 120, "hide nine models behind the tenth.", size=13.5, fill=MUTED),
+    ]
+
+    for tick in (10_000, 100_000, 1_000_000):
+        x = sx(tick)
+        body.append(f'<line x1="{x:.1f}" y1="{top - 8:.1f}" x2="{x:.1f}" y2="{top + row_h * len(rows) + 6:.1f}" stroke="#eaeef2"/>')
+        label = f"{tick // 1000}k" if tick < 1_000_000 else "1M"
+        body.append(_text(x, top + row_h * len(rows) + 26, label, size=12, fill=MUTED, anchor="middle"))
+
+    budget = sx(25_000)
+    body.append(
+        f'<line x1="{budget:.1f}" y1="{top - 26:.1f}" x2="{budget:.1f}" y2="{top + row_h * len(rows) + 6:.1f}" '
+        f'stroke="{ACCENT}" stroke-width="1.5" stroke-dasharray="5 4"/>'
+    )
+    body.append(_text(budget + 8, top - 30, "25,000 — the quad budget the vendors advertise",
+                      size=12, fill=ACCENT, weight="600"))
+
+    for index, (name, median, low, high) in enumerate(rows):
+        y = top + index * row_h
+        body.append(_text(left - 14, y + 15, name, size=13, anchor="end",
+                          weight="600" if median >= 1_000_000 else "400"))
+        body.append(f'<line x1="{sx(low):.1f}" y1="{y + 10:.1f}" x2="{sx(high):.1f}" y2="{y + 10:.1f}" '
+                    f'stroke="#afb8c1" stroke-width="2"/>')
+        colour = "#d1242f" if median >= 500_000 else (ACCENT if median >= 100_000 else "#8c959f")
+        body.append(
+            f'<rect x="{left}" y="{y + 2:.1f}" width="{sx(median) - left:.1f}" height="16" rx="4" '
+            f'fill="{colour}" fill-opacity="0.85"/>'
+        )
+        label = f"{median:,}"
+        body.append(_text(sx(median) + 8, y + 15, label, size=12,
+                          fill=MUTED if median < 500_000 else "#d1242f",
+                          weight="600" if median >= 500_000 else "400"))
+
+    y_end = top + row_h * len(rows) + 56
+    body.append(_text(48, y_end, "250× between the smallest and the largest answer to the same request. "
+                                 "Two models return exactly 40,000",
+                      size=13, fill=INK))
+    body.append(_text(48, y_end + 20, "triangles for every prompt — a decimation budget baked in before "
+                                      "export, not a number you can ask for.",
+                      size=13, fill=INK))
+    body.append(_text(48, y_end + 40, "Source: docs/ARENA-BASELINE.md · 3D Arena corpus (MIT) · "
+                                      "meshes measured, not kept.", size=12, fill=MUTED))
+    path.write_text(_svg(width, height, "".join(body)))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=Path("docs/figures"))
@@ -646,6 +723,7 @@ def main(argv: list[str] | None = None) -> int:
     figure_categories(args.out / "g2-categories.svg")
     figure_noise_split(args.out / "noise-split.svg")
     figure_baseline_scatter(args.out / "squadgen-baseline.svg")
+    figure_arena_budget(args.out / "arena-budget.svg")
     return 0
 
 
