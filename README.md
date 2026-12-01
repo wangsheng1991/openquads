@@ -36,6 +36,11 @@ is loaded from a network, so `docs/viewer.html` works opened straight from disk.
   **17 of them are under 1% thick, 16 of those a 0.002-deep sheet from one model** —
   4.7 million triangles of owl, avocado and pharaoh, all cut to the same depth. Not
   every download is an object.
+- **Supplies the quad layer a download lacks.** Every image-to-3D output is
+  triangles, and [pairing](docs/QUAD-LAYER.md) turns them back: **76–79% of the faces
+  in a real arena download come out quads**, 92.6% on a triangulated artist layout, for
+  0.16–0.29% of the surface. It is not generation — the same page shows why the decoder
+  cannot invent a layout from sampled centres (0.046 recall, 353 shells).
 - **Zero runtime dependencies.** Stdlib only, `pip install -e .`, the whole suite
   runs in about a second, CI on Python 3.10–3.13. The report generator, the figures and the
   renderer are all in this repository.

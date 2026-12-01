@@ -153,9 +153,9 @@ separated. It is also a measurement of the *file*, never of the vendor's best ou
   measures the file they would have to work on next.
 - Three prompts per model is a sample. The spread inside a model is visible in the
   min–max column, and it is large enough to matter for any budget claim.
-- It does not compare against our meshes, because we cannot generate one yet — G3 is
-  not wired. When it is, the same three prompts and the same measurement run against
-  our output, and the table grows a column.
+- It does not compare against a mesh we generated, because G3 is not wired. What does
+  exist is a quad layer over the downloads themselves: [docs/QUAD-LAYER.md](QUAD-LAYER.md)
+  converts Hunyuan3D-2.1's pharaoh file into 17,270 quads and measures what that costs.
 - `—` means unmeasured, not clean. Three of the ten models ship files too large for
   the edge map inside a script that has to finish.
 
