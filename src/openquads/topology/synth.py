@@ -107,13 +107,34 @@ def close_parts(size: float = 1.0, gap: float = 0.02, small: float = 0.1) -> Mes
     return Mesh(vertices=vertices, faces=faces)
 
 
+# Every generator draws its parameters from the rng. That matters more than it
+# looks: a fixed-parameter generator makes a "corpus" that is the same six meshes
+# repeated, and a learned linker memorises the six instead of learning the task.
+# A 192-asset corpus from fixed generators is 32 copies, six times over — it took
+# a GPU run reaching a suspicious 1.000 to notice.
 GENERATORS = {
-    "flat": lambda rng: grid_plane(rows=3, cols=3, size=1.0),
-    "closed-box": lambda rng: box(1.0),
-    "curved-tube": lambda rng: tube(segments=8 + 2 * rng.randrange(3)),
-    "thin-shell": lambda rng: thin_shell(gap=0.01),
-    "thin-rod": lambda rng: rod(length=3.0 + rng.random()),
-    "close-parts": lambda rng: close_parts(gap=0.02),
+    "flat": lambda rng: grid_plane(
+        rows=rng.randint(2, 5), cols=rng.randint(2, 5), size=rng.uniform(0.6, 1.4)
+    ),
+    "closed-box": lambda rng: box(rng.uniform(0.6, 1.4)),
+    "curved-tube": lambda rng: tube(
+        segments=rng.randrange(8, 26, 2),
+        radius=rng.uniform(0.25, 0.75),
+        height=rng.uniform(0.5, 2.0),
+    ),
+    "thin-shell": lambda rng: thin_shell(
+        size=rng.uniform(0.8, 1.2),
+        gap=rng.uniform(0.005, 0.02),
+        rows=rng.randint(2, 4),
+        cols=rng.randint(2, 4),
+        offset=rng.uniform(0.2, 0.35),
+    ),
+    "thin-rod": lambda rng: rod(length=rng.uniform(2.5, 6.0), width=rng.uniform(0.06, 0.15)),
+    "close-parts": lambda rng: close_parts(
+        size=rng.uniform(0.8, 1.2),
+        gap=rng.uniform(0.01, 0.04),
+        small=rng.uniform(0.06, 0.15),
+    ),
 }
 
 CATEGORIES = tuple(GENERATORS)
